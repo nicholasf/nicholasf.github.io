@@ -27,7 +27,7 @@ This skill lets you `/manage-skills` with your agent to install, sync, etc. skil
 
 I've modelled it on [`pnpm`](https://pnpm.io/), [`uv`](https://docs.astral.sh/uv/) and [`cargo`](https://doc.rust-lang.org/stable/cargo/) with some differences.
 
-It takes a SKILLS_HOME env var, which is a location where all skills are kept globally. Here, a `skills.md` file is kept.
+It takes a SKILLS_HOME env var, which is a location where all skills are kept globally. A `skills.md` file is built and maintained in SKILLS_HOME.
 
 | name | url | load_at_startup |
 |------|-----|-----------------|
@@ -67,7 +67,7 @@ Lastly, it has a simple integration with `.env` files. I found that my skills be
 
 [topology-skill](https://github.com/nicholasf/topology-skill).
 
-This is probably the most interesting skill. It lets you build a map of machines on your network that you can then refer to to do other things. At the start of each of my coding sessions I now run `/topology`.
+This is probably the most interesting skill. It lets you build a map of machines on your network that you can then refer to to do other things. At the start of each of my coding sessions I now run `/topology load`.
 
 I use a [tailnet](https://tailscale.com/docs/concepts/tailnet). The skill has a command which wraps a call to [Tailscale's  `status` command](https://tailscale.com/docs/install), which returns a list of all devices registered on the tailnet. Alternatively, I have defined a manual provider, where you can enter in an IP address of a machine by interacting with your agent. 
 
@@ -120,7 +120,7 @@ The topology file has a convention that other skills can append data to it, as n
 
 [ask-agent-skill](https://github.com/nicholasf/ask-agent-skill).
 
-This skill allows one agent, Claude Pro, to communicate with another agent on another machine for any need, but for me it's typically coding.
+This skill allows one agent, Claude Code, to communicate with another agent on another machine for any need, but for me it's typically coding.
 
 I run [Goose](https://goose-docs.ai/) and [Hermes](https://hermes-agent.nousresearch.com/) as agents, right now fronting qwen.
 
