@@ -1,20 +1,43 @@
 +++
 date = '2026-11-08T18:52:04+11:00'
 draft = true
-title = 'Experimenting With Skill Notations'
+title = 'Verifying a Context Injection Pattern with a Local LLM'
 +++
+
+I've been experimenting with a form of context injection that sets notations into user messages for later expansion and eventual inference in the receiving LLM. This is in contrast with RAG, where a user's entire prompt is augmented by similar or relevant content in a programming layer before a generic LLM. The notation operates like a content address or a URI to particular data that is situated within a user's prompt whereas RAG finds similar passages in an index built in advance.
+
+So, with a notation, a particular part of a user prompt stands in for something else, much like a pointer or a content address. With RAG, the entire user prompt is augmented with data that is inferred to be useful. Using notations, "Tell me about the *top-ten-overdue-invoices*" can be mapped to an expanded form listing ten invoices from a database via a text pattern in a programming layer. In RAG "Tell me about the top ten overdue invoices" would be embedded and compared with prebuilt embeddings, and the stored passages closest to it would be added to the context. With a notation, the writer of the prompt decides what enters the context by using a name they can know will deterministically resolve in the current moment to a particular result. With RAG, the writer submits the prompt to an algorithm that gathers passages, from a set prepared in advance, that resemble the query.
+
+Of course, RAG servers can be implemented differently. I am just explaining the difference in approach.
+..
+
+
+
+
+"How many frozen goods are in *shopping-list-notation*?" only the notation would be expanded will pass through one or more programming layers so that the shorthand transforms into an expanded form, where the LLM might decide that frozen pizza and ice-cream mean the answer is "2". With RAG, "How many frozen goods are in my shopping list?" will pass through an augmentation layer and entire question will be associated with words that might
+
+I've called the content address "notations" and 
+
+
+
+ outside of the model. 
+
+
 
 ---
 
-Over the last two weekends I've been experimenting with a form of context injection that I'm calling "skill notations". I've built an example implementation of the pattern at [skill-notation-example](https://github.com/nicholasf/skill-notation-example). It's been a useful exercise as it's tested whether I can place a reasonable programming design across the interdeterminacy of an LLM's responses and prove that it works. LLMs are stochastic by nature and the paradigms of building and testing against them is different to previous forms of coding. As an exercise, it's also led me to build more knowledge of prompt configuration and processing, agent harness lifecycles and testing patterns against a model.
+Prior drafts
+---
 
-Put simply, a "skill notation" is simply a shorthand for writing one thing into a model and then, later, having a skill transform it into a more expanded form that is sent to a model for processing. 
+I've been experimenting with a form of context injection that I'm calling "skill notations". I've built an example implementation of the pattern at [skill-notation-example](https://github.com/nicholasf/skill-notation-example). It's been a useful exercise as it's tested whether I can place a reasonable programming design across the interdeterminacy of an LLM's responses and prove that it works. 
 
-So, "How many frozen goods are in *shopping list notation*?" will have the shopping list skill transform *shopping list notation* deterministically into an expanded form that contains a list of shopping items, some of which the model should decide whether or not are frozen. So, it's a simple transform sequence that passes data into an LLM for it to use efficiently. The usefulness of the pattern should be obvious, type one small representation of a larger dataset and use the skill programming layer to resolve it. LLMs and agent-harnesses pass contexts back and forth, containing prompts, messages, skill lists, etc., so this post is really about proving that the *notation* and the *expanded form* can be written into the context by an agent harness using a programmable skill layer and then sent to a model in a format it can successfully use.
+A "skill notation" is a shorthand that maps to an expanded form and which can reliably be understood by the model. So, "How many frozen goods are in *shopping-list-notation*?" will have the shopping list skill transform *shopping-list-notation* into an expanded form that contains a shopping list which the model should make a decision about. One part of this is that it's a simple transform sequence in data that is handled . The usefulness of the pattern should be obvious, type one small representation of a larger dataset and use the skill programming layer to resolve it. The other part involves how to test that information is structured well in a way that the LLM can reliably produce a response for.
+
+ LLMs and agent-harnesses pass contexts back and forth, containing prompts, messages, skill lists, etc., so this post is really about proving that the *notation* and the *expanded form* can be written into the context by an agent harness using a programmable skill layer and then sent to a model in a format it can successfully use.
 
 For this post I tested the skill notation pattern against five agent-harnesses with one model, all on my home lab. 
 
-## As Context Injection
+### As Context Injection
 
 This is different than RAG and it's done at the level of the skill but I am calling it a form of context injection. It's appealling to me because it makes it very simple to write a script in a skill that transforms data deterministically to pass into an LLM. There are various sophistication levels for RAG but in each case the entire user message is processed for augmentation by the RAG layer. The RAG layer requires a backend processing layer, possibly an embedding model, and a vector database that represents a corpus of text.
 
@@ -24,28 +47,64 @@ There are further differences but I am being brief and sticking to high level fr
 
 Notations are similar to what happens when you type '@' into your favourite agent-harness currently to resolve a file path except that there is more distance between the notation and its resolution into a larger form and that it can be customized. Whereas the "@" trick resolves the filepath in full within your typing of the user message, the annotation is a named address that is resolved later on in the processing of your message by the agent-harness loading a script bundled into a skill.
 
-## Programming the Skill Layer to Position the Notation and Expanded Form in the Context
+### Programming the Skill Layer to Position the Notation and Expanded Form in the Context
 
 An agent-harness generates a context to send to an LLM. The context holds information about the agent-harness itself, a selection of tools and skills in the harness, the back and forth of conversation (user messages), etc.. The order of data in a context sent is important to guarantee prefix caching. This acts as a constraint for what logic within skills can do. They do not change data that exists previously in the context, they append more data into the context. So, generally, as a conversation continues between a user and an LLM the context will grow to fill a context window. 
 
-When I've been saying this is a transform, it's only been to explain the concept simply. For a skill notation to resolve we are sending the LLM two pieces of data - a notation and an expanded form. Due to respecting prefix caching, agent-harnesses won't let you alter a context (append only). So, the expanded form appears later on in the same context and part of proving that this technique will work means proving that an LLM can reliably link the notation to the expanded form.
-
-So, two processing moments in the lifecycle of an agent-harness building and continuing a context - (a) when the session starts and skills are loaded and (b) when the next user message is entered. Skills can pose logic in each of these steps and notations are registered and resolved in these. In the example below, I am declaring an annotation that will expand to the first n rows of a specific database table. 
+When I've been saying this is a transform, it's only been to explain the concept simply. For a skill notation to resolve we are sending the LLM two pieces of data - a notation and an expanded form. Due to respecting prefix caching, agent-harnesses won't let you alter a context (append only). So, the expanded form appears later on in the same context and part of proving that this technique will work means proving that an LLM can reliably link the notation to the expanded form. More on that later.
 
 ```
-●  ┌─ simplified context ─────────────────────────────────────────┐
-   │ system prompt         the harness's instructions             │  ┐
-   │ tools                 bash, read, edit, ... (definitions)    │  │
-   │ skills                each skill's name and description      │  │
-   │ project instructions  AGENTS.md, memory                      │  │ cached prefix
-   │ declaration           ds:{table}:first:{n} = first n rows    │  │
-   │ ... earlier turns: messages, tool calls and results ...      │  ┘
-   │ user:           ... ds:observations:first:8 ...  ─────┐      │  ┐
-   │ expanded form:  ds:observations:first:8  →  8 rows ◄──┘      │  ┘ appended
-   └──────────────────────────────────────────────────────────────┘
+   agent harness                         ┌─ simplified context ─────────────────────────┐
+   at startup                            │                                              │
+     1 load the system prompt, ──────┬─► │ system prompt                                │ ┐
+       tool definitions, skills      ├─► │ tools                                        │ │
+       and project instructions      ├─► │ skills                                       │ │
+                                     └─► │ project instructions                         │ │ cached
+     2 call the skill at startup ──────► │ declaration   ds:{table}:first:{n} ...    5a │ │ prefix
+     (earlier turns, as below)           │  ... earlier turns ...                       │ ┘
+                                         │                                              │
+   when the user submits a message       │                                              │
+     3 add the message ────────────────► │ user: What is the lowest tmin in          5b │ ┐
+                                         │       ds:observations:first:8? ────────┐  5b │ │
+     4 call the skill on the message:    │                                        │     │ │
+       a find the notation               │                                        │     │ │
+       b resolve the notation            │                                        │     │ │
+       c append the expanded form ─────► │ expanded form: the first 8 rows ◄──────┘  5c │ │ appended
+     5 send the context to the model.    │ ─ ─ ─ sent to the model ─ ─ ─ ─ ─ ─ ─        │ │
+       The model, in order:              │                                              │ │
+       a finds the declaration           │                                              │ │
+       b finds the notation and          │                                              │ │
+         the question around it          │                                              │ │
+       c finds the expanded form         │                                              │ │
+       d works out the lowest tmin       │                                              │ │
+     6 add the reply and its result ───► │ assistant: The lowest tmin is -155,          │ │
+                                         │            in rows 7 and 8.                  │ ┘
+                                         └──────────────────────────────────────────────┘
 ```
 
-Different agent harnesses use different structures of context. 
+The above is a simplified representation of a context and the lifecycle of an agent-harness. Different agent-harnesses use different structures of context. They also call into the skill layer differently - Claude Code uses hooks, pi uses extensions, etc.. But the generalization lets you see the basic idea.
+
+At 2, when the skill is invoked during startup, a "declaration" is injected early into the context. This is a scripted space in the skill that lets it inject the type of notations that can be returned to the skill for expansion later on. So, here, it's registering the notation [`ds:{table}:first:{n}`](link). This notation is resolved by the skill to *select the first n rows from a table* and takes two parameters, the table name and the number of rows.
+
+At 3, during the conversation, the user decides to reference the first 8 rows in the observations table, using the notation by submitting `ds:observations:first:8` along with the tmin question. 
+
+Later, during 4, once the user has submitted the mesaage, the agent-harness calls a resolver inside the skill, which resolves the annotation. In this example, that means running an SQL query and injecting the results into the context. A quick note here - there are some constraints around how long an agent-harness will wait for a skill's script to execute, and being aware of the general space the script is operating in with regard to processing time and error resolution is a topic. See a bit lower.
+
+Then, for 5, the context is sent to the provider hosting the model and the expectation is that the LLM will be able to relate the notation form to the expanded form as it reads the context. LLMs are smart, right? How can we know this is going to work? To use a precise example, how can we know that the observations notation will be understood. 
+
+For steps 5 a to d we need to consider how to give the LLM itself the best opportunity to relate the declaration, notation and expanded form together so that it can infer enough meaning to perform the calculation.
+
+### Reasoning and Testing
+
+The testing is the odd question for a backend engineer like myself that is used to a) testing deterministic code and b) not testing across an API boundary. The lines have blurred in context engineering and working out how to ensure that the black box of an LLM is going to return to you a desired result shifts the thinking strategy to one of 
+
+
+LLMs are stochastic, so they behave differently each time.
+
+
+
+
+
 
 
 
