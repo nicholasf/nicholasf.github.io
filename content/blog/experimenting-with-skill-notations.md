@@ -9,7 +9,16 @@ I've been experimenting with a form of context injection that sets notations int
 So, with a notation, a particular part of a user prompt stands in for something else, much like a pointer or a content address. With RAG, the entire user prompt is augmented with data that is inferred to be useful. Using notations, "Tell me about the *top-ten-overdue-invoices*" can be mapped to an expanded form listing ten invoices from a database via a text pattern in a programming layer. In RAG "Tell me about the top ten overdue invoices" would be embedded and compared with prebuilt embeddings, and the stored passages closest to it would be added to the context. With a notation, the writer of the prompt decides what enters the context by using a name they can know will deterministically resolve in the current moment to a particular result. With RAG, the writer submits the prompt to an algorithm that gathers passages, from a set prepared in advance, that resemble the query.
 
 Of course, RAG servers can be implemented differently. I am just explaining the difference in approach.
-..
+
+One challenge in pursuing this has been proving the technique works. It can be written as a function - *llm(prompt(f(x)))* - where *f* resolves the notation *x* to its expanded form deterministically in the programming layers of *prompt* but the llm itself must be able to meaningfully produce an expected result. This is a challenge for any LLM related system currently and involves testing that particular models will work successfully with the context engineering techniques applied to them. LLMs are stochastic, so the challenge of presenting them with a prompt holding transformed data that they can use with success is a separate and additional testing effort. This includes measuring how well a model can infer meaning from notations and their expanded forms over multiple turns of conversations, where contexts contain similar looking notations or notations themselves carrying errors.
+
+
+
+
+I've built an [example project illustrating these differences](..). I'll go into detail soon in the sections below.
+
+
+
 
 
 
