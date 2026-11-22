@@ -6,14 +6,28 @@ title = 'Verifying a Context Injection Pattern with a Local LLM'
 
 I've been experimenting with a form of context injection that sets notations into user messages for later expansion and eventual inference in the receiving LLM. This is in contrast with RAG, where a user's entire prompt is augmented by similar or relevant content in a programming layer before a generic LLM. The notation operates like a content address or a URI to particular data that is situated within a user's prompt whereas RAG finds similar passages in an index built in advance.
 
+### The Strategy - Notations are references, RAG finds resemblances
+
 So, with a notation, a particular part of a user prompt stands in for something else, much like a pointer or a content address. With RAG, the entire user prompt is augmented with data that is inferred to be useful. Using notations, "Tell me about the *top-ten-overdue-invoices*" can be mapped to an expanded form listing ten invoices from a database via a text pattern in a programming layer. In RAG "Tell me about the top ten overdue invoices" would be embedded and compared with prebuilt embeddings, and the stored passages closest to it would be added to the context. With a notation, the writer of the prompt decides what enters the context by using a name they can know will deterministically resolve in the current moment to a particular result. With RAG, the writer submits the prompt to an algorithm that gathers passages, from a set prepared in advance, that resemble the query.
 
 Of course, RAG servers can be implemented differently. I am just explaining the difference in approach.
 
-One challenge in pursuing this has been proving the technique works. It can be written as a function - *llm(prompt(f(x)))* - where *f* resolves the notation *x* to its expanded form deterministically in the programming layers of *prompt* but the llm itself must be able to meaningfully produce an expected result. This is a challenge for any LLM related system currently and involves testing that particular models will work successfully with the context engineering techniques applied to them. LLMs are stochastic, so the challenge of presenting them with a prompt holding transformed data that they can use with success is a separate and additional testing effort. This includes measuring how well a model can infer meaning from notations and their expanded forms over multiple turns of conversations, where contexts contain similar looking notations or notations themselves carrying errors.
+One challenge in pursuing this has been proving the technique works. It can be written as a function
 
+ *llm(prompt(f(x)))* 
 
+* where *f* resolves the notation *x* to its expanded form deterministically
+* and *prompt* is constructed by programming layers in skills, tools and MCP across different agent-harnesses 
+* and the *llm* itself must return the expected result, which is measurable
+ 
+This is a challenge for any LLM related system currently and involves testing that particular models will work successfully with the context engineering techniques applied to them. LLMs are stochastic, so the challenge of presenting them with a prompt holding transformed data that they can use with success is a separate and additional testing effort. This includes measuring how well a model can infer meaning from notations and their expanded forms over multiple turns of conversations, where contexts contain similar looking notations or notations themselves carrying errors.
 
+As you'll see, the formula above fits the way I first approached using notations and what I prefer to use after having tested a few techniques - using a skill. But in the below I also explore using tools and MCP to resolve notations, which would be written differently as functions and are less reliable because they leave resolving the notation to the model. The important thing is to convey the idea that the notations have to be put to the LLM in a way it can work with and quantifiably succeed with over different conditions of data usage.
+
+### How it Works as Context Engineering - Skills, Tools and MCP with various Agent-Harnesses
+... 
+
+(Pick this up tomorrow morning ..)
 
 I've built an [example project illustrating these differences](..). I'll go into detail soon in the sections below.
 
