@@ -4,75 +4,147 @@ draft = true
 title = 'Verifying a Context Injection Pattern with a Local LLM'
 +++
 
-I've been experimenting with a form of context injection that sets notations into user messages for later expansion and eventual inference in the receiving LLM. This is in contrast with RAG, where a user's entire prompt is augmented by similar or relevant content in a programming layer before a generic LLM. The notation operates like a content address or a URI to particular data that is situated within a user's prompt whereas RAG finds similar passages in an index built in advance.
+I've been experimenting with a form of context injection that sets notations into user messages for later expansion and eventual inference in the receiving LLM. It's turned into a context engineering experiment over a few weekends of proving to myself that a particular pattern works by running tests using a locally hosted [qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B). I also think this is a useful pattern for use where people are actively prompting with LLMS and want to reference datasets as part of their work. The pattern resolves quite differently to RAG, which I contrast it to.
+
+I've built an example implementation at [notations-in-prompts](https://github.com/nicholasf/notations-in-prompts), where I use three forms of notations - skills, native tools and MCP -  alongside a comparison RAG implementation. For a test dataset I've used a [subset](https://github.com/nicholasf/notations-in-prompts/tree/main/data/raw) of a public dataset from weather stations in Australian and the USA offered by the [National Centers for Environmental Information](https://www.ncei.noaa.gov/). The data represents daily max/min temperatures, precipitation and snowfall for four US weather stations in three US states (Nevada, Indiana and North Dakota).Yes
+
+Basically, this exercise has been testing whether a simple transform f(x) -> y of a small thing to a larger thing can be leveraged successfully by an indeterminate LLM when going through the context processing cycles offered by skills, tools and MCP as presented by the mechanisms of different agent-harnesses. Then it's considering the value of this pattern compared to RAG. That's a lot of concepts in two statements. I will unpack those.
+
+The transform pattern has prior art. When we use an "@" symbol in our prompts and resolve them to local filepaths, we are using a notation that maps a file's contents into an LLM. The two agent-harnesses I used in this project - [pi](https://pi.dev/) and [Claude Code](https://claude.com/product/claude-code) - each have different strategies for resolving a filepath led by an "@" in their context. For pi, the file path is referenced as a @path in the text of the context then passed to the LLM, which [decides whether to use a file read tool to open it](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/src/core/tools/path-utils.ts). For Claude Code, the harness finds the notation and [includes the file's contents in the context if it's an appropriate size](https://code.claude.com/docs/en/common-workflows#reference-files-and-directories), sending the full file contents to the model.  
+
+
+
+It has also required thinking through the different lifecycles of processing instructions that skills, native tools and MCP offer.  
+
+One notation is `ds:observations`, where `ds` is just a "notation-key" and `observations` is its payload. Additionally, you can pass parameters along with the payload. In this case, they're optional. So, a scripted layer is able to map the notation
+
+```
+ds:observations:first
+```
+
+to an "expanded form" that includes the first five rows of the observations table
+
+```
+  <notation source="dataset" key="ds" ref="ds:observations:first">
+    <expanded>
+      First 5 rows of table observations (of 112):
+      station_id | date | tmax | tmin | prcp | snow
+      USW00024121 | 2019-02-01 | 100 | -55 | 0 | 0
+      USW00024121 | 2019-02-02 | 100 | 6 | 91 | 38
+      USW00024121 | 2019-02-03 | 39 | -16 | 71 | 36
+      USW00024121 | 2019-02-04 | 72 | -22 | 71 | 69
+      USW00024121 | 2019-02-05 | -17 | -93 | 20 | 25
+    </expanded>
+  </notation>
+```
+
+that is passed to the LLM. Such that a user might type _"Give me the average precipitation of rainful in ds:observations:first"_ into a prompt and receive an answer from an LLM that does not have the data within its embeddings.
+
+I've written the post up in a series of stages, so readers can decide what they might or might not find relevant.
+
+- Why I've found this interesting
+- The Strategy - Notations in Contrast to RAG
+- Context Engineering
+  - Prompt Engineering, XML in the prompt
+  - Agentic-harness lifecycle differences
+- Proving that it works using Qwen 3.8-27B locally
+  - Summary of Results - Skills win over Tools, MCP and, obviously, RAG
+
+## Why I've found this interesting
+
+* I've had to incorporate testing a stochastic process (a model) in my reasoning about how a programming pattern. This took me into 
+* It's 
+
+Primarily because the challenge of programming here is about thinking of patterns that increase determinisim and then proving that with tests. This is also a very different paradigm to the usual methods of coding and testing ...
+
+
+When I unpack this, proving that that this works took some steps
 
 ### The Strategy - Notations are references, RAG finds resemblances
 
-So, with a notation, a particular part of a user prompt stands in for something else, much like a pointer or a content address. With RAG, the entire user prompt is augmented with data that is inferred to be useful. Using notations, "Tell me about the *top-ten-overdue-invoices*" can be mapped to an expanded form listing ten invoices from a database via a text pattern in a programming layer. In RAG "Tell me about the top ten overdue invoices" would be embedded and compared with prebuilt embeddings, and the stored passages closest to it would be added to the context. With a notation, the writer of the prompt decides what enters the context by using a name they can know will deterministically resolve in the current moment to a particular result. With RAG, the writer submits the prompt to an algorithm that gathers passages, from a set prepared in advance, that resemble the query.
+This is in contrast with RAG, where a user's entire prompt is run through a similarity algorithm so that potentially relevant content can be injected into the prompt before it reaches an LLM. The notation means a lexical fragment in the prompt operates like a content address or a URI to particular data that a regular function can identify and relate to an expanded form before or during an LLM processes it.
+
+The programming layers that resolve a notation are different to RAG also. In this post I outline and test three patterns to resolve them - skills, harness tools and MCP. I also contrast using notations generally vs using RAG. The positioning of where a program executes matters a lot.
+
+The skills based approach is the one I prefer, for a few reasons I'll end with.
+
+There is *prior art* around notations themselves embedded in the agent-harnesses I generally use (pi, Claude Code). When we use an "@" symbol in our prompts and resolve them to local filepaths, we are using a notation that maps a file's contents into an LLM. The technique I am outlining is an extension of this leveraging another form of using shorthands and expanding them later in a sequence of programmed steps.
+
+So this post can be considered a way of extending that approach as a programming model, posing different ways to use it and positioning it in contrast to RAG.
+
+RAG finds resemblances to a larger surface area ...
+
+So, with a notation, a particular part of a user prompt stands in for something else, much like a pointer or a content address. With RAG, the entire user prompt is augmented with data that is inferred to be useful. Using notations, "Tell me about the _top-ten-overdue-invoices_" can be mapped to an expanded form listing ten invoices from a database via a text pattern in a programming layer. In RAG "Tell me about the top ten overdue invoices" would be embedded and compared with prebuilt embeddings, and the stored passages closest to it would be added to the context. With a notation, the writer of the prompt decides what enters the context by using a name they can know will deterministically resolve in the current moment to a particular result. With RAG, the writer submits the prompt to an algorithm that gathers passages, from a set prepared in advance, that resemble the query.
 
 Of course, RAG servers can be implemented differently. I am just explaining the difference in approach.
 
 One challenge in pursuing this has been proving the technique works. It can be written as a function
 
- *llm(prompt(f(x)))* 
+_llm(prompt(f(x)))_
 
-* where *f* resolves the notation *x* to its expanded form deterministically
-* and *prompt* is constructed by programming layers in skills, tools and MCP across different agent-harnesses 
-* and the *llm* itself must return the expected result, which is measurable
- 
+- where _f_ resolves the notation _x_ to its expanded form deterministically
+- and _prompt_ is constructed by programming layers in skills, tools and MCP across different agent-harnesses
+- and the _llm_ itself must return the expected result, which is measurable
+
 This is a challenge for any LLM related system currently and involves testing that particular models will work successfully with the context engineering techniques applied to them. LLMs are stochastic, so the challenge of presenting them with a prompt holding transformed data that they can use with success is a separate and additional testing effort. This includes measuring how well a model can infer meaning from notations and their expanded forms over multiple turns of conversations, where contexts contain similar looking notations or notations themselves carrying errors.
 
 As you'll see, the formula above fits the way I first approached using notations and what I prefer to use after having tested a few techniques - using a skill. But in the below I also explore using tools and MCP to resolve notations, which would be written differently as functions and are less reliable because they leave resolving the notation to the model. The important thing is to convey the idea that the notations have to be put to the LLM in a way it can work with and quantifiably succeed with over different conditions of data usage.
 
 ### How it Works as Context Engineering - Skills, Tools and MCP with various Agent-Harnesses
-... 
+
+...
 
 (Pick this up tomorrow morning ..)
 
 I've built an [example project illustrating these differences](..). I'll go into detail soon in the sections below.
 
+test[^cc]
 
+pi
 
+https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/cli.md
+https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/quickstart.md
+https://github.com/earendil-works/pi/blob/main/packages/coding-agent/src/cli/file-processor.ts
+https://github.com/earendil-works/pi/blob/main/packages/tui/src/autocomplete.ts
+https://github.com/earendil-works/pi/blob/main/packages/coding-agent/src/core/tools/path-utils.ts
 
+Claude Code
 
+https://code.claude.com/docs/en/common-workflows#reference-files-and-directories
+https://code.claude.com/docs/en/env-vars
+https://code.claude.com/docs/en/mcp#use-mcp-resources
 
+"How many frozen goods are in _shopping-list-notation_?" only the notation would be expanded will pass through one or more programming layers so that the shorthand transforms into an expanded form, where the LLM might decide that frozen pizza and ice-cream mean the answer is "2". With RAG, "How many frozen goods are in my shopping list?" will pass through an augmentation layer and entire question will be associated with words that might
 
-"How many frozen goods are in *shopping-list-notation*?" only the notation would be expanded will pass through one or more programming layers so that the shorthand transforms into an expanded form, where the LLM might decide that frozen pizza and ice-cream mean the answer is "2". With RAG, "How many frozen goods are in my shopping list?" will pass through an augmentation layer and entire question will be associated with words that might
+I've called the content address "notations" and
 
-I've called the content address "notations" and 
-
-
-
- outside of the model. 
-
-
+outside of the model.
 
 ---
 
-Prior drafts
----
+## Prior drafts
 
-I've been experimenting with a form of context injection that I'm calling "skill notations". I've built an example implementation of the pattern at [skill-notation-example](https://github.com/nicholasf/skill-notation-example). It's been a useful exercise as it's tested whether I can place a reasonable programming design across the interdeterminacy of an LLM's responses and prove that it works. 
+I've been experimenting with a form of context injection that I'm calling "skill notations". I've built an example implementation of the pattern at [skill-notation-example](https://github.com/nicholasf/skill-notation-example). It's been a useful exercise as it's tested whether I can place a reasonable programming design across the interdeterminacy of an LLM's responses and prove that it works.
 
-A "skill notation" is a shorthand that maps to an expanded form and which can reliably be understood by the model. So, "How many frozen goods are in *shopping-list-notation*?" will have the shopping list skill transform *shopping-list-notation* into an expanded form that contains a shopping list which the model should make a decision about. One part of this is that it's a simple transform sequence in data that is handled . The usefulness of the pattern should be obvious, type one small representation of a larger dataset and use the skill programming layer to resolve it. The other part involves how to test that information is structured well in a way that the LLM can reliably produce a response for.
+A "skill notation" is a shorthand that maps to an expanded form and which can reliably be understood by the model. So, "How many frozen goods are in _shopping-list-notation_?" will have the shopping list skill transform _shopping-list-notation_ into an expanded form that contains a shopping list which the model should make a decision about. One part of this is that it's a simple transform sequence in data that is handled . The usefulness of the pattern should be obvious, type one small representation of a larger dataset and use the skill programming layer to resolve it. The other part involves how to test that information is structured well in a way that the LLM can reliably produce a response for.
 
- LLMs and agent-harnesses pass contexts back and forth, containing prompts, messages, skill lists, etc., so this post is really about proving that the *notation* and the *expanded form* can be written into the context by an agent harness using a programmable skill layer and then sent to a model in a format it can successfully use.
+LLMs and agent-harnesses pass contexts back and forth, containing prompts, messages, skill lists, etc., so this post is really about proving that the _notation_ and the _expanded form_ can be written into the context by an agent harness using a programmable skill layer and then sent to a model in a format it can successfully use.
 
-For this post I tested the skill notation pattern against five agent-harnesses with one model, all on my home lab. 
+For this post I tested the skill notation pattern against five agent-harnesses with one model, all on my home lab.
 
 ### As Context Injection
 
 This is different than RAG and it's done at the level of the skill but I am calling it a form of context injection. It's appealling to me because it makes it very simple to write a script in a skill that transforms data deterministically to pass into an LLM. There are various sophistication levels for RAG but in each case the entire user message is processed for augmentation by the RAG layer. The RAG layer requires a backend processing layer, possibly an embedding model, and a vector database that represents a corpus of text.
 
-In this case, a rule is programmed into the script for converting a specific part of the user's message into an expanded form. So, for differences between RAG and notations there's the *whole user message* vs *part of the message* as well as a prebuilt datastore holding augmentations vs a deterministic transformation.
+In this case, a rule is programmed into the script for converting a specific part of the user's message into an expanded form. So, for differences between RAG and notations there's the _whole user message_ vs _part of the message_ as well as a prebuilt datastore holding augmentations vs a deterministic transformation.
 
-There are further differences but I am being brief and sticking to high level framing. 
+There are further differences but I am being brief and sticking to high level framing.
 
 Notations are similar to what happens when you type '@' into your favourite agent-harness currently to resolve a file path except that there is more distance between the notation and its resolution into a larger form and that it can be customized. Whereas the "@" trick resolves the filepath in full within your typing of the user message, the annotation is a named address that is resolved later on in the processing of your message by the agent-harness loading a script bundled into a skill.
 
 ### Programming the Skill Layer to Position the Notation and Expanded Form in the Context
 
-An agent-harness generates a context to send to an LLM. The context holds information about the agent-harness itself, a selection of tools and skills in the harness, the back and forth of conversation (user messages), etc.. The order of data in a context sent is important to guarantee prefix caching. This acts as a constraint for what logic within skills can do. They do not change data that exists previously in the context, they append more data into the context. So, generally, as a conversation continues between a user and an LLM the context will grow to fill a context window. 
+An agent-harness generates a context to send to an LLM. The context holds information about the agent-harness itself, a selection of tools and skills in the harness, the back and forth of conversation (user messages), etc.. The order of data in a context sent is important to guarantee prefix caching. This acts as a constraint for what logic within skills can do. They do not change data that exists previously in the context, they append more data into the context. So, generally, as a conversation continues between a user and an LLM the context will grow to fill a context window.
 
 When I've been saying this is a transform, it's only been to explain the concept simply. For a skill notation to resolve we are sending the LLM two pieces of data - a notation and an expanded form. Due to respecting prefix caching, agent-harnesses won't let you alter a context (append only). So, the expanded form appears later on in the same context and part of proving that this technique will work means proving that an LLM can reliably link the notation to the expanded form. More on that later.
 
@@ -107,86 +179,52 @@ When I've been saying this is a transform, it's only been to explain the concept
 
 The above is a simplified representation of a context and the lifecycle of an agent-harness. Different agent-harnesses use different structures of context. They also call into the skill layer differently - Claude Code uses hooks, pi uses extensions, etc.. But the generalization lets you see the basic idea.
 
-At 2, when the skill is invoked during startup, a "declaration" is injected early into the context. This is a scripted space in the skill that lets it inject the type of notations that can be returned to the skill for expansion later on. So, here, it's registering the notation [`ds:{table}:first:{n}`](link). This notation is resolved by the skill to *select the first n rows from a table* and takes two parameters, the table name and the number of rows.
+At 2, when the skill is invoked during startup, a "declaration" is injected early into the context. This is a scripted space in the skill that lets it inject the type of notations that can be returned to the skill for expansion later on. So, here, it's registering the notation [`ds:{table}:first:{n}`](link). This notation is resolved by the skill to _select the first n rows from a table_ and takes two parameters, the table name and the number of rows.
 
-At 3, during the conversation, the user decides to reference the first 8 rows in the observations table, using the notation by submitting `ds:observations:first:8` along with the tmin question. 
+At 3, during the conversation, the user decides to reference the first 8 rows in the observations table, using the notation by submitting `ds:observations:first:8` along with the tmin question.
 
 Later, during 4, once the user has submitted the mesaage, the agent-harness calls a resolver inside the skill, which resolves the annotation. In this example, that means running an SQL query and injecting the results into the context. A quick note here - there are some constraints around how long an agent-harness will wait for a skill's script to execute, and being aware of the general space the script is operating in with regard to processing time and error resolution is a topic. See a bit lower.
 
-Then, for 5, the context is sent to the provider hosting the model and the expectation is that the LLM will be able to relate the notation form to the expanded form as it reads the context. LLMs are smart, right? How can we know this is going to work? To use a precise example, how can we know that the observations notation will be understood. 
+Then, for 5, the context is sent to the provider hosting the model and the expectation is that the LLM will be able to relate the notation form to the expanded form as it reads the context. LLMs are smart, right? How can we know this is going to work? To use a precise example, how can we know that the observations notation will be understood.
 
 For steps 5 a to d we need to consider how to give the LLM itself the best opportunity to relate the declaration, notation and expanded form together so that it can infer enough meaning to perform the calculation.
 
 ### Reasoning and Testing
 
-The testing is the odd question for a backend engineer like myself that is used to a) testing deterministic code and b) not testing across an API boundary. The lines have blurred in context engineering and working out how to ensure that the black box of an LLM is going to return to you a desired result shifts the thinking strategy to one of 
-
+The testing is the odd question for a backend engineer like myself that is used to a) testing deterministic code and b) not testing across an API boundary. The lines have blurred in context engineering and working out how to ensure that the black box of an LLM is going to return to you a desired result shifts the thinking strategy to one of
 
 LLMs are stochastic, so they behave differently each time.
-
-
-
-
-
-
-
-
-
-
-
-
 
 Skills run in agent-harnesses and
 
 Skills are essentially plugin layers
 
-Agent-harnesses (like pi, Claude Code, etc.) receive and process user messages, converting them into contexts, to send to LLM providers (like Ollama, etc..), which run models (like qwen-3.8-27b) that can process the contexts.  
+Agent-harnesses (like pi, Claude Code, etc.) receive and process user messages, converting them into contexts, to send to LLM providers (like Ollama, etc..), which run models (like qwen-3.8-27b) that can process the contexts.
 
-There's no standard for how agent harnesses generate contexts 
+There's no standard for how agent harnesses generate contexts
 
-*The Context Itself*
+_The Context Itself_
 
+_The Skill Notation Example_
 
-*The Skill Notation Example* 
+Calling it "context injection"
 
+however, have conventions for handling data by building, maintaining and passing contexts between themselves, so the pattern needs to be set within context passing convention
 
+and then tested to understand how reliably it can work, which is what this post is about.
 
-
-
-Calling it "context injection"  
-
-
-
- however, have conventions for handling data by building, maintaining and passing contexts between themselves, so the pattern needs to be set within context passing convention
-
- and then tested to understand how reliably it can work, which is what this post is about.
-
-
-
-
-I've wanted to do this several of the skills of I use frequently, most specifically for my topology skill, where I refer to machines, agents and llms by s  
-
+I've wanted to do this several of the skills of I use frequently, most specifically for my topology skill, where I refer to machines, agents and llms by s
 
 I'm dividing this write-up into sections in case readers are more interested in what aspect than another.
 ....
 
+It's been a useful exercise that might be interesting to others for a reasons:
 
-
-
-
-
- It's been a useful exercise that might be interesting to others for a reasons:
-
-* skill notations as a pattern for passing complex data simply along in a context to a model is useful
-* I've tested it fairly extensive on qwen-3.8-27B using pi, Claude Code and goose on my home lab 
-* prompt engineering, context injection and agentic-harness lifecycles generally
+- skill notations as a pattern for passing complex data simply along in a context to a model is useful
+- I've tested it fairly extensive on qwen-3.8-27B using pi, Claude Code and goose on my home lab
+- prompt engineering, context injection and agentic-harness lifecycles generally
 
 I've split this post into a
-
-
-
-
-
 
 I've been exploring the use of notations when communicating with LLMs. In my case, it's using a notation that an LLM skill can resolve to point to an expanded form, so it functions like an address or a URL. It's been useful for getting things done (trademark attached) but it's also led me to think more about how agent-harnesses and LLMs interopate via context passing. I think it's an interesting topic generally with AI as it becomes about wanting to pin meaning to a collection of symbols. I've used it to solve some problems in my agentic coding at home. I'll probably start adopting them in my practice in my current contract (it would require sharing a convention with a larger group). But, more generally, it's helped me engage with topics like prefix-caching and agent-harness context generation. It's made me engage with the idea of NLP within programs and how text is passed across program borders.
 
@@ -284,3 +322,7 @@ Closest to live state as a first-class idea:
 Difference from notations: these push state in from a program whenever it likes; a notation is pulled in by the person writing the prompt, and resolved at prompt time.
 
 Prefix-cache angle: anything inserted before the latest messages invalidates the cache from that point. Letta's memory blocks sit in the system prompt, so every edit costs a cache miss. OpenCode's `noReply` parts are appended after the existing messages, so the cache before them is kept.
+
+### Footnotes
+
+[^cc]: https://code.claude.com/docs/en/common-workflows#reference-files-and-directories
