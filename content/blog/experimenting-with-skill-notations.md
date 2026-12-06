@@ -14,19 +14,58 @@ The difference to the @ example lies in that this is an extensible pattern that 
 
 To prove this, I've built an example implementation at [notations-in-prompts](https://github.com/nicholasf/notations-in-prompts) which uses data from weather stations in Australian (February, 2026) and the USA (February, 2019) available at the [National Centers for Environmental Information](https://www.ncei.noaa.gov/)[^cc-weather-attribution]. The [SUMMARY.md](https://github.com/nicholasf/notations-in-prompts/blob/main/SUMMARY.md) contains a high level overview of everything - the four notations I've used, the four different programming methods (skills, tools MCP, RAG), the datasets and the evals. All data has been converted into CSV form ([AU](https://github.com/nicholasf/notations-in-prompts/tree/main/data/au/raw), [USA](https://github.com/nicholasf/notations-in-prompts/tree/main/data/us)) and is loaded into an sqlite database. 
 
-All evals have been run against an [ollama](https://ollama.com/) mounted [qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) in my home lab, where I get round 80 tokens per second an my RTX-4090, which took approximately 60 hours of processing time. So, you'd have to take this project and run tests against the particular model you cared about to prove it works there. 
-
-For the evals, I have built contexts using pi and Claude Code (mentioned above).  
-
 A peculiarity of context engineering currently is that there are very few standards and other loose ones. Each agent-harness creates a differently structured context - and this applies to how it generates the context for each programming pattern, a skill, a tool, or MCP. Then, each model has its own way of inferring meaning from the received context. 
+
+An "eval" is a criteria for testing whether a piece of context engineering is working to its intended effect (my definition - there might be better ones). There are five in this project, which I go into below. All [evals](https://github.com/nicholasf/notations-in-prompts/blob/main/SUMMARY.md#the-evals) have been run against an [ollama](https://ollama.com/) mounted [qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) in my home lab, where I get round 80 tokens per second an my RTX-4090, which took approximately 60 hours of processing time. So, you'd have to take this project and run tests against the particular model you cared about to prove it works there.
+
+For the evals, I have had Claude generate them in plain Python. They represent testing the notation across different sized contexts, beginning simply with a one-turn conversation and then, later, enlarging to 10, 25 and 50 turn based conversations.The evals represent different things to consider when understanding if the pattern is effective. Then I've done it for the different implementation patterns - skills, tools, MCP and RAG. So, for those permutations, there were roughly 21k "runs" to build the results table you'll find at the bottom of this blog. The [AU and US datasets](https://github.com/nicholasf/notations-in-prompts/tree/main/results) each had 10.5k results which I recorded in [JSON Line](https://jsonlines.org/) files for later analysis using Claude Code Opus 5.5.
+
+The basic building block was an early implementation of notations I did in two of my skills - [topology-skill](https://github.com/nicholasf/topology-skill/blob/main/src/topology/resolve_notation.py) and [track-tasks-skill](https://github.com/nicholasf/track-tasks-skill/blob/main/scripts/notation.py). I developed them naively, then thought they were a useful pattern that I wanted to explore and then I built the example [implementation](https://github.com/nicholasf/notations-in-prompts) which had to become more rigorous to prove that the pattern actually worked.
+
+I had already built the initial pattern using skills in two places and I saw the value in it. 
+
+They were built from a built base context structures as produced by pi and Claude Code to represent passing a notation in a one turn conversation.
+
 
 Fundamentally, this problem is about the transmission and reception of meaning, which is interesting on a number of levels. Pragmatically, considering the different data processing sequences that each agent-harness uses for the skill, tools and MCP patterns has been key. As part of that I've followed Anthropic's recommendations to use XML[^cc-xml-for-agents].  
 
+## The General Pattern
+
+## Following the Skill Based Approach
+
+
+## Evals
+
+● There are five evals, listed in SUMMARY.md:
+
+  1. Single turn: all 18 cases, each asked as the first message of a session.
+  2. Error cases: the 3 cases in the error group, asked as single turns. The answer must report the error instead of guessing.
+  3. Sessions: the 18 cases asked at turn 10, 25 or 50 of a typical or heavy session. This is the context-rot test.
+  4. Stale: 4 cases, in sessions only. A question is answered early, then the data changes and the question is asked again. The answer must use the new value.
+  5. Recall: 1 case, in sessions only. It asks about a value shown 47 turns earlier without repeating the notation.
+
+  Error cases is a subset of Single turn. Its three cases are among the 18, but they're scored separately because that's where Tool and MCP fall short.
+
+## Results
+
+**Surface a clear, general example and show the results**
+
+| | Dataset | Single turn | Error cases | Sessions | Stale | Recall |
+|---|---|---|---|---|---|---|
+| **Skill** | US | 99.4–99.7% | 98% | 99.5–99.8% | 100% | 100% |
+| | Australia | 99.2–99.4% | 97–98% | 99.5–99.6% | 100% | 100% |
+| **Tool** | US | 84% | 3% | 93% | 77% | 100% |
+| | Australia | 86% | 15% | 93% | 77% | 100% |
+| **MCP** | US | 83–84% | 0–7% | 91–93% | 62–65% | 100% |
+| | Australia | 85% | 12% | 93–94% | 68–70% | 100% |
+| **RAG** | US | 20–32% | – | not run | not run | not run |
+| | Australia | 22–29% | – | not run | not run | not run |
+
+
+
+## Conclusion
+
 For my own purposes, I've been separately building a system I hope to release over Xmas which is running against qwen on my home lab. When I deploy it to a cloud, I'll choose a model to run on cloud level infrastructure. I wanted to prove this works in my base case to begin with. I also personally enjoy separating the usefulness of LLMs from the commercial providers that figure prominently above them. So, qwen has solved that for me. I personally hope that we enter a future where we are using open and locally hosted LLMs rather than closed models that carry a list of further social, environmental and ethical problems with them.
-
-
-
-
 
 
 
