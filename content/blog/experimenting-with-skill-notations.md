@@ -1,7 +1,7 @@
 +++
 date = '2026-11-08T18:52:04+11:00'
 draft = true
-title = 'Verifying a Context Injection Pattern with a Local LLM'
+title = 'Notations - an elaboration of a common Context Injection Pattern with a Local LLM'
 +++
 
 I've been experimenting with a form of context injection that sets **notations** into user prompts for later expansion and eventual inference in the receiving LLM. It's turned into a context engineering experiment over a few weekends. Like everyone, I've been building fundamentals for applying LLMs to problems in the last 18 months. This particular problem has been interesting as it's involved posing a programming approach against the stochasm of integrated models which, in turn, has opened up context engineering, agent harnesses, verification and helped me reinforce some opinions about using LLMs.
@@ -10,13 +10,20 @@ I'm using notation to describe a shorthand or content address or something close
 
 It has prior art. For example, when we use an "@" symbol in our prompts and resolve them to local filepaths, we are using a notation that maps a file's contents into an LLM, though by using using a name for it as a pattern I have put some more formality into it. I use two agent-harnesses in this exercise - [pi](https://pi.dev/) and [Claude Code](https://claude.com/product/claude-code) - and each have different strategies for resolving a filepath led by an "@" in their context[^cc-@]. My approach is the same as that set by Claude Code - situate a "transformation" from a notation to its expanded form in the context before it is sent to the LLM. 
 
-The difference to the @ example lies in that this is an extensible pattern that can be built in programming layers outside of the agent-harness itself. I've considered skills, tools and MCP. You'd use this pattern to fit requirements similar to RAG but with requirements that would either want to access data that is closer to real-time or with better determinacy for referring to particular pieces of data. 
+The difference to the @ example lies in that this is an extensible pattern that can be built in programming layers outside of the agent-harness itself. I've considered skills, tools and MCP and, in a way, unfairly, RAG. You'd use this pattern to fit requirements similar to RAG but with requirements that would either want to access data that is closer to real-time or with better determinacy for referring to particular pieces of data. 
 
 To prove this, I've built an example implementation at [notations-in-prompts](https://github.com/nicholasf/notations-in-prompts) which uses data from weather stations in Australian (February, 2026) and the USA (February, 2019) available at the [National Centers for Environmental Information](https://www.ncei.noaa.gov/)[^cc-weather-attribution]. The [SUMMARY.md](https://github.com/nicholasf/notations-in-prompts/blob/main/SUMMARY.md) contains a high level overview of everything - the four notations I've used, the four different programming methods (skills, tools MCP, RAG), the datasets and the evals. All data has been converted into CSV form ([AU](https://github.com/nicholasf/notations-in-prompts/tree/main/data/au/raw), [USA](https://github.com/nicholasf/notations-in-prompts/tree/main/data/us)) and is loaded into an sqlite database. 
 
 All evals have been run against an [ollama](https://ollama.com/) mounted [qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) in my home lab, where I get round 80 tokens per second an my RTX-4090, which took approximately 60 hours of processing time. So, you'd have to take this project and run tests against the particular model you cared about to prove it works there. 
 
-For my own purposes, I've been separately building a system I hope to release over Xmas which is running against qwen on my home lab. When I deploy it to a cloud, I'll choose a model. I wanted to prove this works in my base case to begin with.
+For the evals, I have built contexts using pi and Claude Code (mentioned above).  
+
+A peculiarity of context engineering currently is that there are very few standards and other loose ones. Each agent-harness creates a differently structured context - and this applies to how it generates the context for each programming pattern, a skill, a tool, or MCP. Then, each model has its own way of inferring meaning from the received context. 
+
+Fundamentally, this problem is about the transmission and reception of meaning, which is interesting on a number of levels. Pragmatically, considering the different data processing sequences that each agent-harness uses for the skill, tools and MCP patterns has been key. As part of that I've followed Anthropic's recommendations to use XML[^cc-xml-for-agents].  
+
+For my own purposes, I've been separately building a system I hope to release over Xmas which is running against qwen on my home lab. When I deploy it to a cloud, I'll choose a model to run on cloud level infrastructure. I wanted to prove this works in my base case to begin with. I also personally enjoy separating the usefulness of LLMs from the commercial providers that figure prominently above them. So, qwen has solved that for me. I personally hope that we enter a future where we are using open and locally hosted LLMs rather than closed models that carry a list of further social, environmental and ethical problems with them.
+
 
 
 
@@ -355,4 +362,4 @@ Prefix-cache angle: anything inserted before the latest messages invalidates the
 
 [^cc-@]: For pi, the file path is referenced as a @path in the text of the context then passed to the LLM, which [decides whether to use a file read tool to open it](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/src/core/tools/path-utils.ts). For Claude Code, the harness finds the notation and [includes the file's contents in the context if it's an appropriate size](https://code.claude.com/docs/en/common-workflows#reference-files-and-directories), sending the full file contents to the model. 
 [^cc-weather-attribution]: the USA data is freely open. The Australian site says request ... etc.. I am contacting the Australian site currently and can remove the results here if they do not want their data uses. Provide URL.
-[^cc]: https://code.claude.com/docs/en/common-workflows#reference-files-and-directories
+[^cc-xml-for-agents]: See https://www.anthropic.com/research/effective-context-engineering-for-ai-agents and https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices#structure-prompts-with-xml-tags
