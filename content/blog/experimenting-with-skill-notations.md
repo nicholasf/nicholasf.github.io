@@ -16,20 +16,39 @@ To prove this, I've built an example implementation at [notations-in-prompts](ht
 
 A peculiarity of context engineering currently is that there are very few standards and other loose ones. Each agent-harness creates a differently structured context - and this applies to how it generates the context for each programming pattern, a skill, a tool, or MCP. Then, each model has its own way of inferring meaning from the received context. 
 
-An "eval" is a criteria for testing whether a piece of context engineering is working to its intended effect (my definition - there might be better ones). There are five in this project, which I go into below. All [evals](https://github.com/nicholasf/notations-in-prompts/blob/main/SUMMARY.md#the-evals) have been run against an [ollama](https://ollama.com/) mounted [qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) in my home lab, where I get round 80 tokens per second an my RTX-4090, which took approximately 60 hours of processing time. So, you'd have to take this project and run tests against the particular model you cared about to prove it works there.
+An "eval" is a criteria for testing whether a piece of context engineering is working to its intended effect (my definition - there might be better ones). There are five in this project, which I go into below. All [evals](https://github.com/nicholasf/notations-in-prompts/blob/main/SUMMARY.md#the-evals) have been run against an [Ollama](https://ollama.com/) mounted [qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) in my home lab, where I get round 80 tokens per second an my RTX-4090, which took approximately 60 hours of processing time. 
 
-For the evals, I have had Claude generate them in plain Python. They represent testing the notation across different sized contexts, beginning simply with a one-turn conversation and then, later, enlarging to 10, 25 and 50 turn based conversations.The evals represent different things to consider when understanding if the pattern is effective. Then I've done it for the different implementation patterns - skills, tools, MCP and RAG. So, for those permutations, there were roughly 21k "runs" to build the results table you'll find at the bottom of this blog. The [AU and US datasets](https://github.com/nicholasf/notations-in-prompts/tree/main/results) each had 10.5k results which I recorded in [JSON Line](https://jsonlines.org/) files for later analysis using Claude Code Opus 5.5.
+Just follow [these steps](https://github.com/nicholasf/notations-in-prompts#test-your-own-model) If you want to prove that it works for your own model.
+
+For the evals, I have had Claude generate them in plain Python. They represent testing the notation across different sized contexts, beginning simply with a one-turn conversation and then, later, enlarging to 10, 25 and 50 turn based conversations.The evals represent different things to consider when understanding if the pattern is effective. Then I've done it for the different implementation patterns - skills, tools, MCP and RAG. So, for those permutations (eval to case to turn sizes for each implementation pattern), there were roughly 21k "runs" to build the results table you'll find at the bottom of this blog. The [AU and US datasets](https://github.com/nicholasf/notations-in-prompts/tree/main/results) each had 10.5k results which I recorded in [JSON Line](https://jsonlines.org/) files for later analysis using Claude Code Opus 5.5.
 
 The basic building block was an early implementation of notations I did in two of my skills - [topology-skill](https://github.com/nicholasf/topology-skill/blob/main/src/topology/resolve_notation.py) and [track-tasks-skill](https://github.com/nicholasf/track-tasks-skill/blob/main/scripts/notation.py). I developed them naively, then thought they were a useful pattern that I wanted to explore and then I built the example [implementation](https://github.com/nicholasf/notations-in-prompts) which had to become more rigorous to prove that the pattern actually worked.
 
-I had already built the initial pattern using skills in two places and I saw the value in it. 
+So, yes, on the peculiarity of context engineering, this project really has been about reasoning that a particular programming shape would work across a number of layers and then having to run an exhaustive number of tests to prove that an LLM will react as hoped. There is no label on the tin that I know of that guarantees that using a particular input pattern with an LLM will certainly give you what you want. You have to test it with something like evals.
 
-They were built from a built base context structures as produced by pi and Claude Code to represent passing a notation in a one turn conversation.
+Fundamentally, this problem is about the transmission and reception of meaning, which is interesting on a number of levels. Pragmatically, considering the different data processing sequences that each agent-harness uses for the skill, tools and MCP patterns has been key. As part of that I've followed Anthropic's recommendations to use XML[^cc-xml-for-agents] for the instructions I inject into each context.  
 
+## The General Pattern - Reasoning about Injection, Understanding the KV Cache
 
-Fundamentally, this problem is about the transmission and reception of meaning, which is interesting on a number of levels. Pragmatically, considering the different data processing sequences that each agent-harness uses for the skill, tools and MCP patterns has been key. As part of that I've followed Anthropic's recommendations to use XML[^cc-xml-for-agents].  
+```
+ds:observations:first
+```
 
-## The General Pattern
+to an "expanded form" that includes the first five rows of the observations table
+
+```
+  <notation source="dataset" key="ds" ref="ds:observations:first">
+    <expanded>
+      First 5 rows of table observations (of 112):
+      station_id | date | tmax | tmin | prcp | snow
+      USW00024121 | 2019-02-01 | 100 | -55 | 0 | 0
+      USW00024121 | 2019-02-02 | 100 | 6 | 91 | 38
+      USW00024121 | 2019-02-03 | 39 | -16 | 71 | 36
+      USW00024121 | 2019-02-04 | 72 | -22 | 71 | 69
+      USW00024121 | 2019-02-05 | -17 | -93 | 20 | 25
+    </expanded>
+  </notation>
+```
 
 ## Following the Skill Based Approach
 
