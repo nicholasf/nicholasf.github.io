@@ -6,7 +6,9 @@ title = 'Notations - an elaboration of a common Context Injection Pattern with a
 
 I've been experimenting with a form of context injection that sets **notations** into user prompts for later expansion and eventual inference in the receiving LLM. It's turned into a context engineering experiment over a few weekends. Like everyone, I've been building fundamentals for applying LLMs to problems in the last 18 months. This particular problem has been interesting as it's involved posing a programming approach against the stochasm of integrated models which, in turn, has opened up context engineering, agent harnesses, verification and helped me reinforce some opinions about using LLMs.
 
-I'm using notation to describe a shorthand or content address or something close to a URI that is predefined by a programmeer and converted into a larger form later in the lifecycle of handing something to a model.
+First, for a definition, by "context injection" I mean an intermediary program adding content to the context, the document passed between a user and an LLM, so that the LLM can infer things from it. This is very different from [prompt injection](https://en.wikipedia.org/wiki/Prompt_injection), although one can be used to perform the other. RAG is a clear example: an AI layer between the user and the LLM finds content in a prepared datastore that is similar to the prompt, and adds it to the context.
+
+I'm using "notation" to describe a shorthand or content address or something close to a URI that is predefined by a programmeer and converted into a larger form later in the lifecycle of handing something to a model.
 
 It has prior art. For example, when we use an "@" symbol in our prompts and resolve them to local filepaths, we are using a notation that maps a file's contents into an LLM, though by using using a name for it as a pattern I have put some more formality into it. I use two agent-harnesses in this exercise - [pi](https://pi.dev/) and [Claude Code](https://claude.com/product/claude-code) - and each have different strategies for resolving a filepath led by an "@" in their context[^cc-@]. My approach is the same as that set by Claude Code - situate a "transformation" from a notation to its expanded form in the context before it is sent to the LLM. 
 
@@ -26,9 +28,66 @@ The basic building block was an early implementation of notations I did in two o
 
 So, yes, on the peculiarity of context engineering, this project really has been about reasoning that a particular programming shape would work across a number of layers and then having to run an exhaustive number of tests to prove that an LLM will react as hoped. There is no label on the tin that I know of that guarantees that using a particular input pattern with an LLM will certainly give you what you want. You have to test it with something like evals.
 
-Fundamentally, this problem is about the transmission and reception of meaning, which is interesting on a number of levels. Pragmatically, considering the different data processing sequences that each agent-harness uses for the skill, tools and MCP patterns has been key. As part of that I've followed Anthropic's recommendations to use XML[^cc-xml-for-agents] for the instructions I inject into each context.  
+Fundamentally, this problem is about the transmission and reception of meaning, which is interesting on a number of levels. Pragmatically, considering the different data processing sequences that each agent-harness uses for the skill, tools and MCP patterns has been key. 
 
-## The General Pattern - Reasoning about Injection, Understanding the KV Cache
+## The General Pattern 
+
+The pattern is to define a notation that can be picked up in a programming loop somewhere between the agent-harness and the LLM so it is converted into an expanded form. Somewhere because diffeent skills, tools and MCP have different sequences. I am going to explain everything using the skills based approach, as that is what the strongest implementation pattern to use, as we'll see later. 
+
+The example project defines four notations.
+
+| Notation | Parameters | Gives | Example |
+|---|---|---|---|
+| `ds:{table}` | `{table}`: a table or view name, any case (`stations`, `observations`) | Row count, columns, foreign keys | `ds:observations` |
+| `ds:{table}:schema` | `{table}` | Each column's type, nullability and primary key, and its comment from the `CREATE TABLE` (where the units are) | `ds:observations:schema` |
+| `ds:{table}:first:{n}` | `{table}`; `{n}`: optional, a count from 1 to 20, default 5 | The first n rows, in table order, and the table's row count | `ds:observations:first` (5 rows), `ds:observations:first:7` |
+| ``ds:sql`{select}` `` | `{select}`: one `SELECT` (or `WITH … SELECT`) in backticks, on one line | The query as run and the rows it returns, at most 20; it says when there are more | ``ds:sql`SELECT date, prcp FROM observations WHERE prcp > 100` `` |
+
+Where a notation fits a **notation-key:payload** pattern. The notation-key is what lets a program notice it in the context to do something with it. The **payload** is just data picked up after the notation-key as an input string that the resolver layer can use. In the above I've chosen `ds` for dataset and have three notations that carry a **{table}** parameter. From there simple conventions can be mapped to different parts of the input string, delimited by a colon, to map to further parameters.
+
+I'm going to focus on the example notation of `ds:observations:first:7` using the Australian dataset. 
+
+When the user supplies this in a conversation to an LLM, such as `"Give me the average precipitation in ds:observations:first:7"` the rough process is
+
+1. a script that is part of the skill will notice the notation in the context, it will do this by noticing scanning the contents of the context, looking for the notation-key `ds:`
+2. the script will then resolve the payload after the notation key, in this case it translates the notation to a command that runs an SQL query `SELECT * FROM "observations" ORDER BY rowid LIMIT 7`
+3. the script then ensures the expanded form is used by the LLM instead of the notation, the intention is for the LLM to process 
+
+```
+"Give me the average precipitation in 
+
+  station_id     date          tmax  tmin  prcp
+  ('ASN00015590', '2026-02-01', 401, 279, 0)
+  ('ASN00015590', '2026-02-02', 360, 237, 0)
+  ('ASN00015590', '2026-02-03', 347, 221, 0)
+  ('ASN00015590', '2026-02-04', 361, 249, 0)
+  ('ASN00015590', '2026-02-05', 360, 227, 16)
+  ('ASN00015590', '2026-02-06', 311, 231, 16)
+  ('ASN00015590', '2026-02-07', 307, 217, 296)
+"
+```
+
+4. The LLM should reply with an answer of "4.7 mm a day", representing the average waterfall per day in the 7 day window at Alice Springs Airport, NT, in Feburary 2026, where `prcp` is precipitation measured in tenths of a millimetre (e.g. the `296` is `29.6` mm).
+
+So, the general pattern is useful in situations where a programmer can setup a mapping between a notation a user can employ and an expanded form that an LLM will receive, such as transforming a name into a dataset, trigger a background process that is represented by a process ID, etc..
+
+## Reasoning about Injecting it into the Context Across Different Agent Harnesses
+
+
+### Limitations and Precautions 
+
+
+When we think of the mapping it's easy to assume that the LLM only sees the expanded form. 
+
+If you are familiar with RAG you will probably begin to notice some differences between it and this form of injection - particularly that this is not augmentation, only a part of the user message was transformed and it was done so outside of the LLM as part of the agent-harness' processing of the context. I'll go into that further below. 
+
+The actual resolution of the 
+
+
+
+
+
+As part of that I've followed Anthropic's recommendations to use XML[^cc-xml-for-agents] for the instructions I inject into each context.  
 
 ```
 ds:observations:first
@@ -64,6 +123,8 @@ to an "expanded form" that includes the first five rows of the observations tabl
   5. Recall: 1 case, in sessions only. It asks about a value shown 47 turns earlier without repeating the notation.
 
   Error cases is a subset of Single turn. Its three cases are among the 18, but they're scored separately because that's where Tool and MCP fall short.
+
+## Contrast with RAG
 
 ## Results
 
