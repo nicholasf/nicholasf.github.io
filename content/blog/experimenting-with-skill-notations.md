@@ -92,7 +92,10 @@ So, generally, for the functionality to work it needs to fit into a programming 
 
 Pi and Claude Code both have [different context structures and different ways of accomodating skills][^cc-agent-harness-differences]. 
 
-Despite each agent-harness being different and each context it needs to respect the structure of skills. Skills offer frontmatter, with metadata, as well as programmable layers 
+Despite each agent-harness being different and each context it needs to respect the structure of skills, we can reason that skills need to be loaded and that scripts carried within them can be called by the agent-harness by "hooks" to generate and append to the context. 
+
+
+
 
 #### Generalised Contest and Skill Processing Lifecycle 
 
@@ -546,8 +549,8 @@ Prefix-cache angle: anything inserted before the latest messages invalidates the
 
     **The programming lifecycle calling to scripts in the skill (hooks) for the injection **
 
-    - Pu uses TypeScript "extensions" ([dataset.ts](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/harnesses/pi/dataset.ts)) that run in-process and register handlers on `session_start` and `before_agent_start` events. Those events return a message that pi appends to the conversation ([pi extensions](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md)). So that's the insertion point for pi.
-    - Claude Code uses shell commands configured in `settings.json` ([example](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/harnesses/claude-code/settings.example.json)) on the `SessionStart` and `UserPromptSubmit` events; their output becomes "additional context" ([Claude Code hooks](https://code.claude.com/docs/en/hooks)) for the injection.
+    - Pu uses TypeScript "extensions" ([dataset.ts](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/harnesses/pi/dataset.ts)) that run in-process and register handlers on the `session_start` and `before_agent_start` hooks. The `before_agent_start` handler returns a message that pi appends to the conversation ([pi extensions](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md)). So that's the insertion point for pi.
+    - Claude Code uses shell commands configured in `settings.json` ([example](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/harnesses/claude-code/settings.example.json)) on the `SessionStart` and `UserPromptSubmit` hooks; their output becomes "additional context" ([Claude Code hooks](https://code.claude.com/docs/en/hooks)) for the injection.
 [^cc-agent-harness-differences-content-landing]
     **Where the added content lands**
     - For pi the `<notation-key>` declaration and the `<notation>` blocks arrive as a separate user message after the user's prompt. The declaration is added on the first user prompt.
