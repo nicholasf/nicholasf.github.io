@@ -80,7 +80,7 @@ A programming step needs to intercede in this rotation of the document for the n
 
 My explanation now moves forward with two ideas. 
 
-1. Injection is necessary rather than substitution due to [prefix-caching][^cc-prefix-caching] 
+1. Injection is necessary rather than substitution due to prefix-caching[^cc-prefix-caching].
 
 2. Each agent-harness has its own lifecycle and patterns for processing the context but they conform to support the programming models of skills, tools and MCP generally.
 
@@ -90,7 +90,7 @@ I am focusing on explaining implementing a notation using a [skill](https://agen
 
 So, generally, for the functionality to work it needs to fit into a programming window where the context is appended to, not changed - both the notation and expanded form are carried by the context to the LLM to respect prefix-caching. How this is done and how well this is used by the LLM become challenges. 
 
-Pi and Claude Code both have [different context structures and different ways of accomodating skills][^cc-agent-harness-differences]. 
+Pi and Claude Code both have different context structures and different ways of accomodating skills[^cc-agent-harness-differences]. 
 
 Despite each agent-harness being different and each context it needs to respect the structure of skills, we can reason that skills need to be loaded and that scripts carried within them can be called by the agent-harness by "hooks" to generate and append to the context. 
 
@@ -534,15 +534,15 @@ Prefix-cache angle: anything inserted before the latest messages invalidates the
 [^cc-weather-attribution]: the USA data is freely open. The Australian site says request ... etc.. I am contacting the Australian site currently and can remove the results here if they do not want their data uses. Provide URL.
 [^cc-prefix-caching]: See https://developers.cloudflare.com/workers-ai/features/prompt-caching and https://docs.vllm.ai/en/stable/design/prefix_caching/
 [^cc-xml-for-agents]: See https://www.anthropic.com/research/effective-context-engineering-for-ai-agents and https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices#structure-prompts-with-xml-tags
-[^cc-agent-harness-differences]: The differences below are taken from the contexts recorded through each harness ([pi](https://github.com/nicholasf/notations-in-prompts/tree/main/eval/us/contexts/pi), [Claude Code](https://github.com/nicholasf/notations-in-prompts/tree/main/eval/us/contexts/claude-code)), the skill's harness code and each harness's documentation.
+[^cc-agent-harness-differences]: As part of all the testing I had to record contexts for [pi]((https://github.com/nicholasf/notations-in-prompts/tree/main/eval/us/contexts/pi)) and [Claude Code]((https://github.com/nicholasf/notations-in-prompts/tree/main/eval/us/contexts/claude-code)), modify them and run them in evals. The differences below are the ones relevant to call out for the explanation in this blog post.
 
-    **Context structure**
+    **For context structure**
 
-    - API format: pi sends an OpenAI-style chat request with the system prompt as the first message (role `system`); Claude Code sends an Anthropic Messages request with the system prompt in a separate top-level `system` field.
+    - pi sends an OpenAI-style chat request with the system prompt as the first message (role `system`), whereas Claude Code sends an Anthropic Messages request with the system prompt in a separate top-level `system` field.
     - System prompt size: about 2.7k characters in pi, about 6.2k in Claude Code.
     - Extra content: Claude Code adds `<system-reminder>` blocks inside the user's message, ahead of the user's text; pi sends the user's text alone.
 
-    **How skills are found and loaded at startup**
+    **For how skills are found and loaded at startup**
 
     - pi adds each skill's name, description and path to the system prompt, and the model loads `SKILL.md`; `/skill:name` forces it ([pi skills](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md)).
     - Claude Code lists available skills in a system message ("The following skills are available for use with the Skill tool"), and the model loads one by calling the `Skill` tool; typing `/name` invokes it ([Claude Code skills](https://code.claude.com/docs/en/skills)).
