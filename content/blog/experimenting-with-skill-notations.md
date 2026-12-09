@@ -6,25 +6,25 @@ title = 'Notations - an elaboration of a common Context Injection Pattern with a
 
 I've been experimenting with a form of context injection that sets **notations** into user prompts for later expansion and eventual inference in the receiving LLM. It's turned into a context engineering experiment over a few weekends. Like everyone, I've been building fundamentals for applying LLMs to problems in the last 18 months. This particular problem has been interesting as it's involved posing a programming approach against the stochasm of integrated models which, in turn, has opened up context engineering, agent harnesses, verification and helped me reinforce some opinions about using LLMs.
 
-First, for a definition, by "context injection" I mean an intermediary program adding content to the context, the document passed between a user and an LLM, so that the LLM can infer things from it. This is very different from [prompt injection](https://en.wikipedia.org/wiki/Prompt_injection), although one can be used to perform the other. RAG is a clear example: an AI layer between the user and the LLM finds content in a prepared datastore that is similar to the whole prompt, and adds it to the context. 
+First, for a definition, by "context injection" I mean an intermediary program adding content to the context, the document passed between a user and an LLM, so that the LLM can infer things from it. This is not the same thing as [prompt injection](https://en.wikipedia.org/wiki/Prompt_injection), although one can be used to perform the other. RAG is a clear example: an AI layer between the user and the LLM finds content in a prepared datastore that is similar to the whole prompt, and adds it to the context. 
 
 I'm using "notation" to describe a shorthand or content address or something close to a URI that is predefined by a programmer and converted into an expanded form later in the lifecycle of handing something to a model. Unlike RAG, the intermediary program only pays attention to a specific term in the prompt, the conversion is not necessarily done by AI and the data is resolved at the moment of processing. 
 
-I think these are useful differences. If it's a small pattern I've learnt a lot by dwelling here and pulling apart its different combinations.
+I think these are useful differences. If it's a small pattern I've learnt a lot by dwelling here and pulling apart its different combinations. 
 
 It has prior art. For example, when we use an "@" symbol in our prompts and resolve them to local filepaths, we are using a notation that maps a file's contents into an LLM, though by using using a name for it as a pattern I have put some more formality into it. I use two agent-harnesses in this exercise - [pi](https://pi.dev/) and [Claude Code](https://claude.com/product/claude-code) - and each have different strategies for resolving a filepath led by an "@" in their context[^cc-@]. My approach is the same as that set by Claude Code - situate a "transformation" from a notation to its expanded form in the context before it is sent to the LLM. 
 
 The difference to the @ example lies in that this is an extensible pattern that can be built in programming layers outside of the agent-harness itself. I've considered skills, tools and MCP and, in a way, unfairly, RAG. You'd use this pattern to fit requirements similar to RAG but with requirements that would either want to access data that is closer to real-time or with better determinacy for referring to particular pieces of data. 
 
-To prove this, I've built an example implementation at [notations-in-prompts](https://github.com/nicholasf/notations-in-prompts) which uses data from weather stations in Australian (February, 2026) and the USA (February, 2019) available at the [National Centers for Environmental Information](https://www.ncei.noaa.gov/)[^cc-weather-attribution]. The [SUMMARY.md](https://github.com/nicholasf/notations-in-prompts/blob/main/SUMMARY.md) contains a high level overview of everything - the four notations I've used, the four different programming methods (skills, tools MCP, RAG), the datasets and the evals. All data has been converted into CSV form ([AU](https://github.com/nicholasf/notations-in-prompts/tree/main/data/au/raw), [USA](https://github.com/nicholasf/notations-in-prompts/tree/main/data/us)) and is loaded into an sqlite database. 
+To prove this, I've built an example implementation at [notations-in-prompts](https://github.com/nicholasf/notations-in-prompts) which uses data from weather stations in Australia (February, 2026) and the USA (February, 2019) available at the [National Centers for Environmental Information](https://www.ncei.noaa.gov/)[^cc-weather-attribution]. The [SUMMARY.md](https://github.com/nicholasf/notations-in-prompts/blob/main/SUMMARY.md) contains a high level overview of everything - the four notations I've used, the four different programming methods (skills, tools MCP, RAG), the datasets and the evals. All data has been converted into CSV form ([AU](https://github.com/nicholasf/notations-in-prompts/tree/main/data/au/raw), [USA](https://github.com/nicholasf/notations-in-prompts/tree/main/data/us)) and is loaded into an sqlite database. 
 
-A peculiarity of context engineering currently is that there are very few standards and other loose ones. Each agent-harness creates a differently structured context - and this applies to how it generates the context for each programming pattern, a skill, a tool, or MCP. Then, each model has its own way of inferring meaning from the received context. 
+One aspect of context engineering (or anything in applied AI) currently is that standards are currently emerging. Agent-harness creates differently structured contexts and have different ways of solving common problems - as we'll see particularly for skills. Then, each model has its own way of inferring meaning from the received context. So this brings about the importance of proving that something works, when building something between them, which is the other half of the effort behind this exercise. 
 
 An "eval" is a criteria for testing whether a piece of context engineering is working to its intended effect (my definition - there might be better ones). There are five in this project, which I go into below. All [evals](https://github.com/nicholasf/notations-in-prompts/blob/main/SUMMARY.md#the-evals) have been run against an [Ollama](https://ollama.com/) mounted [qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) in my home lab, where I get round 80 tokens per second an my RTX-4090, which took approximately 60 hours of processing time. 
 
 Just follow [these steps](https://github.com/nicholasf/notations-in-prompts#test-your-own-model) If you want to prove that it works for your own model.
 
-For the evals, I have had Claude generate them in plain Python. They represent testing the notation across different sized contexts, beginning simply with a one-turn conversation and then, later, enlarging to 10, 25 and 50 turn based conversations.The evals represent different things to consider when understanding if the pattern is effective. Then I've done it for the different implementation patterns - skills, tools, MCP and RAG. So, for those permutations (eval to case to turn sizes for each implementation pattern), there were roughly 21k "runs" to build the results table you'll find at the bottom of this blog. The [AU and US datasets](https://github.com/nicholasf/notations-in-prompts/tree/main/results) each had 10.5k results which I recorded in [JSON Line](https://jsonlines.org/) files for later analysis using Claude Code Opus 5.5.
+For the evals, I have had Claude generate them in plain Python. They represent testing the notation across different sized contexts, beginning simply with a one-turn conversation and then, later, enlarging to 10, 25 and 50 turn based conversations. The evals represent different things to consider when understanding if the pattern is effective. Then I've done it for the different implementation types that can be used for notations - skills, tools, MCP - and, finally, constrasted it to running via RAG. So, for those permutations (eval to case to turn sizes for each implementation pattern), there were roughly 21k "runs" to build the results table you'll find at the bottom of this blog. The [AU and US datasets](https://github.com/nicholasf/notations-in-prompts/tree/main/results) each had 10.5k results which I recorded in [JSON Line](https://jsonlines.org/) files for later analysis using Claude Code Opus 5.5.
 
 The basic building block was an early implementation of notations I did in two of my skills - [topology-skill](https://github.com/nicholasf/topology-skill/blob/main/src/topology/resolve_notation.py) and [track-tasks-skill](https://github.com/nicholasf/track-tasks-skill/blob/main/scripts/notation.py). I developed them naively, then thought they were a useful pattern that I wanted to explore and then I built the example [implementation](https://github.com/nicholasf/notations-in-prompts) which had to become more rigorous to prove that the pattern actually worked.
 
@@ -32,18 +32,15 @@ So, yes, on the peculiarity of context engineering, this project really has been
 
 Fundamentally, this problem is about the transmission and reception of meaning, which is interesting on a number of levels. Pragmatically, considering the different data processing sequences that each agent-harness uses for the skill, tools and MCP patterns has been key. 
 
-## The General Pattern 
+## The General Pattern With An Example
 
 The pattern is to define a notation that can be picked up in a programming loop somewhere between the agent-harness and the LLM so it is converted into an expanded form. Somewhere because diffeent skills, tools and MCP have different sequences. I am going to explain everything using the skills based approach, as that is what the strongest implementation pattern to use, as we'll see later. 
 
-The example project defines four notations.
+The [example project defines four notations](https://github.com/nicholasf/notations-in-prompts/blob/main/SUMMARY.md#the-four-notations). I am using third here as a working example:
 
 | Notation | Parameters | Gives | Example |
 |---|---|---|---|
-| `ds:{table}` | `{table}`: a table or view name, any case (`stations`, `observations`) | Row count, columns, foreign keys | `ds:observations` |
-| `ds:{table}:schema` | `{table}` | Each column's type, nullability and primary key, and its comment from the `CREATE TABLE` (where the units are) | `ds:observations:schema` |
 | `ds:{table}:first:{n}` | `{table}`; `{n}`: optional, a count from 1 to 20, default 5 | The first n rows, in table order, and the table's row count | `ds:observations:first` (5 rows), `ds:observations:first:7` |
-| ``ds:sql`{select}` `` | `{select}`: one `SELECT` (or `WITH … SELECT`) in backticks, on one line | The query as run and the rows it returns, at most 20; it says when there are more | ``ds:sql`SELECT date, prcp FROM observations WHERE prcp > 100` `` |
 
 Where a notation fits a **notation-key:payload** pattern. The notation-key is what lets a program notice it in the context to do something with it. The **payload** is just data picked up after the notation-key as an input string that the resolver layer can use. In the above I've chosen `ds` for dataset and have three notations that carry a **{table}** parameter. From there simple conventions can be mapped to different parts of the input string, delimited by a colon, to map to further parameters.
 
@@ -75,11 +72,19 @@ So, the general pattern is useful in situations where a programmer can setup a m
 
 ## Reasoning about Injecting it into the Context Across Different Agent Harnesses
 
+Conceptually, the functionality relies on substituting a notation with an expanded form. A mapping is easy to reason about. As it works when interacting with an LLM, though, a context document is interchanged over a series of turns (conversational passes) between the user and the LLM, with the agent-harness in-between. 
 
-### Limitations and Precautions 
+The context is loaded and built by the agent-harness (pi, Claude Code) at startup. The user enters a message into the agent-harness' CLI, which then places the message into part of the context and sends it to the provider hosting the LLM. The LLM processes the message, builds its response, and sends it back to the agent-harness. Finally the agent-harness receives the context and organises it for the user to review the LLM's response.
+
+A programming step needs to intercede in this rotation of the document for the notation to expanded form mapping to work. Somewhere in these steps the 'ds:observations:first:7` block of text needs to be noticed and resolved to the first seven rows of the observations table so that it is "injected" into the context.
+
+My explanation now moves forward with two ideas. 
+
+1. Injection is necessary rather than substitution due to [kv-caching](https://huggingface.co/blog/not-lain/kv-caching). 
+
+2. Each agent-harness has its own lifecycle and patterns for processing the context but they conform to support the programming models of skills, tools and MCP generally.
 
 
-When we think of the mapping it's easy to assume that the LLM only sees the expanded form. 
 
 If you are familiar with RAG you will probably begin to notice some differences between it and this form of injection - particularly that this is not augmentation, only a part of the user message was transformed and it was done so outside of the LLM as part of the agent-harness' processing of the context. I'll go into that further below. 
 
