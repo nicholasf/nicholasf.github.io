@@ -80,11 +80,51 @@ A programming step needs to intercede in this rotation of the document for the n
 
 My explanation now moves forward with two ideas. 
 
-1. Injection is necessary rather than substitution due to [kv-caching](https://huggingface.co/blog/not-lain/kv-caching). 
+1. Injection is necessary rather than substitution due to [prefix-caching][^cc-prefix-caching] 
 
 2. Each agent-harness has its own lifecycle and patterns for processing the context but they conform to support the programming models of skills, tools and MCP generally.
 
-When it comes to skills, ** yes, move quickly to the skills pattern **
+For 1 the Hugging Face explanation is fine. For 2, it's just understanding how each agent-harness is going to operate to allow you to extend it.
+
+I am focusing on explaining implementing a notation using a [skill](https://agentskills.io/specification), which are described by an open standard (https://agentskills.io/specification). [Below](.. link ..) I explain briefly how the notation pattern looks when used a tool and MCP. 
+
+So, generally, for the functionality to work it needs to fit into a programming window where the context is appended to, not changed - both the notation and expanded form are carried by the context to the LLM to respect prefix-caching. How this is done and how well this is used by the LLM become challenges. 
+
+Pi and Claude Code both have [different context structures and different ways of accomodating skills][^cc-agent-harness-differences]. 
+
+Despite each agent-harness being different and each context it needs to respect the structure of skills. Skills offer frontmatter, with metadata, as well as programmable layers 
+
+#### Generalised Contest and Skill Processing Lifecycle 
+
+```
+   agent harness                         ┌─ simplified context ─────────────────────────┐
+   at startup                            │                                              │
+     1 load the system prompt, ──────┬─► │ system prompt                                │ ┐
+       tool definitions, skills      ├─► │ tools                                        │ │
+       and project instructions      ├─► │ skills                                       │ │
+                                     └─► │ project instructions                         │ │ cached
+     2 call the skill at startup ──────► │ declaration   ds:{table}:first:{n} ...    5a │ │ prefix
+     (earlier turns, as below)           │  ... earlier turns ...                       │ ┘
+                                         │                                              │
+   when the user submits a message       │                                              │
+     3 add the message ────────────────► │ user: What is the lowest tmin in          5b │ ┐
+                                         │       ds:observations:first:8? ────────┐  5b │ │
+     4 call the skill on the message:    │                                        │     │ │
+       a find the notation               │                                        │     │ │
+       b resolve the notation            │                                        │     │ │
+       c append the expanded form ─────► │ expanded form: the first 8 rows ◄──────┘  5c │ │ appended
+     5 send the context to the model.    │ ─ ─ ─ sent to the model ─ ─ ─ ─ ─ ─ ─        │ │
+       The model, in order:              │                                              │ │
+       a finds the declaration           │                                              │ │
+       b finds the notation and          │                                              │ │
+         the question around it          │                                              │ │
+       c finds the expanded form         │                                              │ │
+       d works out the lowest tmin       │                                              │ │
+     6 add the reply and its result ───► │ assistant: The lowest tmin is -155,          │ │
+                                         │            in rows 7 and 8.                  │ ┘
+                                         └──────────────────────────────────────────────┘
+```
+
 
 
 If you are familiar with RAG you will probably begin to notice some differences between it and this form of injection - particularly that this is not augmentation, only a part of the user message was transformed and it was done so outside of the LLM as part of the agent-harness' processing of the context. I'll go into that further below. 
@@ -489,4 +529,26 @@ Prefix-cache angle: anything inserted before the latest messages invalidates the
 
 [^cc-@]: For pi, the file path is referenced as a @path in the text of the context then passed to the LLM, which [decides whether to use a file read tool to open it](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/src/core/tools/path-utils.ts). For Claude Code, the harness finds the notation and [includes the file's contents in the context if it's an appropriate size](https://code.claude.com/docs/en/common-workflows#reference-files-and-directories), sending the full file contents to the model. 
 [^cc-weather-attribution]: the USA data is freely open. The Australian site says request ... etc.. I am contacting the Australian site currently and can remove the results here if they do not want their data uses. Provide URL.
+[^cc-prefix-caching]: See https://developers.cloudflare.com/workers-ai/features/prompt-caching and https://docs.vllm.ai/en/stable/design/prefix_caching/
 [^cc-xml-for-agents]: See https://www.anthropic.com/research/effective-context-engineering-for-ai-agents and https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices#structure-prompts-with-xml-tags
+[^cc-agent-harness-differences]: The differences below are taken from the contexts recorded through each harness ([pi](https://github.com/nicholasf/notations-in-prompts/tree/main/eval/us/contexts/pi), [Claude Code](https://github.com/nicholasf/notations-in-prompts/tree/main/eval/us/contexts/claude-code)), the skill's harness code and each harness's documentation.
+
+    **Context structure**
+
+    - API format: pi sends an OpenAI-style chat request with the system prompt as the first message (role `system`); Claude Code sends an Anthropic Messages request with the system prompt in a separate top-level `system` field.
+    - System prompt size: about 2.7k characters in pi, about 6.2k in Claude Code.
+    - Extra content: Claude Code adds `<system-reminder>` blocks inside the user's message, ahead of the user's text; pi sends the user's text alone.
+
+    **How skills are found and loaded at startup**
+
+    - pi adds each skill's name, description and path to the system prompt, and the model loads `SKILL.md`; `/skill:name` forces it ([pi skills](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md)).
+    - Claude Code lists available skills in a system message ("The following skills are available for use with the Skill tool"), and the model loads one by calling the `Skill` tool; typing `/name` invokes it ([Claude Code skills](https://code.claude.com/docs/en/skills)).
+
+    **The programming lifecycle calling to scripts in the skill (hooks) for the injection **
+
+    - Pu uses TypeScript "extensions" ([dataset.ts](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/harnesses/pi/dataset.ts)) that run in-process and register handlers on `session_start` and `before_agent_start` events. Those events return a message that pi appends to the conversation ([pi extensions](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md)). So that's the insertion point for pi.
+    - Claude Code uses shell commands configured in `settings.json` ([example](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/harnesses/claude-code/settings.example.json)) on the `SessionStart` and `UserPromptSubmit` events; their output becomes "additional context" ([Claude Code hooks](https://code.claude.com/docs/en/hooks)) for the injection.
+[^cc-agent-harness-differences-content-landing]
+    **Where the added content lands**
+    - For pi the `<notation-key>` declaration and the `<notation>` blocks arrive as a separate user message after the user's prompt. The declaration is added on the first user prompt.
+    - Claude Code: the same content arrives as a system message after the user's message, labelled "SessionStart hook additional context:", with the date appended. The declaration comes from `SessionStart` and appears once per session.
