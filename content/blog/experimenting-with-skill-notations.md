@@ -70,15 +70,15 @@ When the user supplies this in a conversation to an LLM, such as `"Give me the a
 
 So, the general pattern is useful in situations where a programmer can setup a mapping between a notation a user can employ and an expanded form that an LLM will receive, such as transforming a name into a dataset, trigger a background process that is represented by a process ID, etc..
 
-## Reasoning about Injecting it into the Context Across Different Agent Harnesses
+## Reasoning about Injection Across Different Agent Harnesses
 
-Conceptually, the functionality relies on substituting a notation with an expanded form. A mapping is easy to reason about. As it works when interacting with an LLM, though, a context document is interchanged over a series of turns (conversational passes) between the user and the LLM, with the agent-harness in-between. 
+The functionality relies on substituting a notation with an expanded form. So, it's something like a transform or a map operation. 
 
-The context is loaded and built by the agent-harness (pi, Claude Code) at startup. The user enters a message into the agent-harness' CLI, which then places the message into part of the context and sends it to the provider hosting the LLM. The LLM processes the message, builds its response, and sends it back to the agent-harness. Finally the agent-harness receives the context and organises it for the user to review the LLM's response.
+The context is loaded and built by the agent-harness (pi, Claude Code) at startup. The user enters a message into the agent-harness' CLI, which then places the message into part of the context and sends it to the provider hosting the LLM. The LLM processes the message, builds its response, and sends it back to the agent-harness. Finally the agent-harness receives the context and organises it for the user to review the LLM's response. And this goes back and forward across a series of "turns" (conversational passes).
 
-A programming step needs to intercede in this rotation of the document for the notation to expanded form mapping to work. Somewhere in these steps the 'ds:observations:first:7` block of text needs to be noticed and resolved to the first seven rows of the observations table so that it is "injected" into the context.
+The context document is append-only and is structured differently between harness-agents. This is because the makers of agent-harness utilise *prefix-caching*[^cc-prefix-caching] for optimal performance from LLMs. The operation is actually an appending of the expanded form after the notation into the context. 
 
-My explanation now moves forward with two ideas. 
+A programming step needs to intercede in this rotation of the document for the notation to expanded form operation to work. Somewhere in these steps the 'ds:observations:first:7` block of text needs to be noticed and resolved to the first seven rows of the observations table. 
 
 1. Injection is necessary rather than substitution due to prefix-caching[^cc-prefix-caching].
 
