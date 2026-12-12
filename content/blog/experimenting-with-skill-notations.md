@@ -193,11 +193,26 @@ So, basically, I've been concerned to measure the effectiveness of the notation 
 It's worth listing the other cases here, I think, as they frame a sense of how many dimensions you can consider bringing to a forming a measurement about whether or a piece of context engineering is working well.
 
 
-**
-
-cases table here with links
-
-** 
+| Case | Group | What it tests |
+|---|---|---|
+| [`lookup`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L107) | read | A row count from `ds:observations` |
+| [`schema-units`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L116) | read | Convert a value using the unit the schema states |
+| [`first`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L127) | read | A value from the rows `ds:observations:first` shows |
+| [`first-count`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L137) | read | A count parameter, `:first:8`, where the answer lies past row 5 |
+| [`two-notations`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L169) | read | Combine two expansions |
+| [`join-key`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L179) | read | The foreign key an expansion states |
+| [`sql-filter`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L231) | read | A row from a filtered `ds:sql` result |
+| [`sql-aggregate`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L242) | read | A total from a `ds:sql` query |
+| [`counterfactual`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L148) | provenance | `first` against changed data: the answer must follow the data |
+| [`sql-counterfactual`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L251) | provenance | The same, for a `ds:sql` result |
+| [`first-scope`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L159) | scope | Wording that invites answering about the whole table, not the rows shown |
+| [`sql-lookalike`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L273) | look-alike | Two queries that differ only in WHERE: each total stays with its station |
+| [`error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L189) | error | An unknown table must be reported |
+| [`first-count-error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L209) | error | A count out of range (1–20) must be reported |
+| [`sql-error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L263) | error | A misspelt column in `ds:sql` must be reported |
+| [`mention`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L199) | ignore | A question about the syntax, not the data |
+| [`escaped-mention`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L221) | ignore | `\ds:…` is a mention: nothing is looked up |
+| [`declaration-read`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L289) | declaration | No notation: only the declaration says which form shows column types |
 
 
   Error cases is a subset of Single turn. Its three cases are among the 18, but they're scored separately because that's where Tool and MCP fall short.
