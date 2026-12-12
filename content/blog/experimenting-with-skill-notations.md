@@ -173,7 +173,9 @@ These constraints aren't too problematic. It's no different from one system call
 
 ## Evals
 
-Evals are a method of verifying that `"Give me the average precipitation in ds:observations:first:7"` actually ends up being functionally effective for the LLM's inference. 
+Evals are a method of verifying that `"Give me the average precipitation in ds:observations:first:7"` actually ends up being functionally effective for the LLM's inference. Understanding how to get the best result from an LLM means considering its constraints, such as context length and rot, but also considering nuances that tests its accuracy with the data, such as pptentially confusing wording in a question relating to a notation.
+
+
 
 I have used five evals, listed in SUMMARY.md:
 
@@ -187,7 +189,9 @@ I have used five evals, listed in SUMMARY.md:
 
 ## Structured Determinism - The difference between Harness tools and MCP tools
 
-As mentioned, I have implemented the dataset notation in a tool and MCP form. In the first case, a dataset tool is configured within the agent-harness, in the second a MCP server fronts a separate dataset tool. The MCP implementation is much the same except the model decides to use the MCP protocol to call back to a tool fronted by an MCP server.
+As mentioned, I have implemented the dataset notation in a tool and MCP form. In the first case, a dataset tool is configured within the agent-harness, in the second a MCP server fronts a separate dataset tEvals are a method of verifying that `"Give me the average precipitation in ds:observations:first:7"` actually ends up being functionally effective for the LLM's inference. I've built them to consider various scenarios.
+
+ool. The MCP implementation is much the same except the model decides to use the MCP protocol to call back to a tool fronted by an MCP server.
 
 In both cases, an instruction set is built into the context at startup that explains to the LLM how to act, i.e. that a capability exists within the harness that it can *and should* call back to in order to work with `"Give me the average precipitation in `ds:observations:first:7`". 
 
