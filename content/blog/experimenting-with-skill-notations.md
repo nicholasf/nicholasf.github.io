@@ -156,9 +156,9 @@ During my testing with evals, I discovered that meta questions (such as "which n
 
 The declaration is inserted into the context in XML format, following the recommendation made by Anthropic[^cc-xml-for-agents]. So, XML within JSON, for the sake of a clear semantic format for the LLM to notice data it is asked to work with. I haven't tested results without following this convention, it seems obviously useful. The declaration explains that there is a notation-key, and the forms of notations to expect, along with a matching pattern and a description of what the notation form does.
 
-Step 4 handles the resolution, after the user submits their prompt, using the same scripts but also needs [sqlite_backend.py](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/src/dataset_skill/sqlite_backend.py) for the database lookup. 
+Step 4 handles the resolution, after the user submits their prompt, into the expanded form. Each time it is run it is handed the latest message from the user. It reads the notation-key from the skill's frontmatter and essentially uses a regex to scan the users' latest message for each match to a notation form there. When it finds the match it extracts a payload and uses it - in this case, it also needs [sqlite_backend.py](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/src/dataset_skill/sqlite_backend.py) for the database lookup.
 
-
+As we'll see below, when I go into evals and testing, this builds a series of instructions into the context that an LLM can reliably process and use.
 
 The programming space for this sort of logic, during an agent-harness' loop to produce the context, also means other limitations and general awarenesses that are specific to pi and Claude. I've considered
 
@@ -170,45 +170,6 @@ The programming space for this sort of logic, during an agent-harness' loop to p
 - Only intended notations are processed - some sensible defaults for noticing the notation text
 
 These constraints aren't too problematic. It's no different from one system calling another in other scenarios, although the space feels snug when it's embedding programming logic within the agent-harness. It really depends on the kind of problem you are solving. And once you start seeing and exploring in this programming space the idea of context engineering becomes quite interesting - agent-harnesses can be written to face into particular limitations if necessary.
-
-Finally, the notations and the expanded form are expressed in XML, following the recommendation made by Anthropic[^cc-xml-for-agents]. So, in Step 2, the act
-
-```
-  <notation-key source="dataset" key="ds">
-    ...  
-    <form>
-      <pattern>ds:{table}:first</pattern>
-      <description>the first 5 rows, in table order</description>
-    </form>
-    <form>
-      <pattern>ds:{table}:first:{n}</pattern>
-      <description>the first n rows, in table order (n from 1 to 20)</description>
-    </form>
-    ...
-  </notation-key>
-```
-
-as part of that I've followed Anthropic's recommendations to use XML[^cc-xml-for-agents] for the instructions I inject into each context.  
-
-```
-ds:observations:first
-```
-
-to an "expanded form" that includes the first five rows of the observations table
-
-```
-  <notation source="dataset" key="ds" ref="ds:observations:first">
-    <expanded>
-      First 5 rows of table observations (of 112):
-      station_id | date | tmax | tmin | prcp | snow
-      USW00024121 | 2019-02-01 | 100 | -55 | 0 | 0
-      USW00024121 | 2019-02-02 | 100 | 6 | 91 | 38
-      USW00024121 | 2019-02-03 | 39 | -16 | 71 | 36
-      USW00024121 | 2019-02-04 | 72 | -22 | 71 | 69
-      USW00024121 | 2019-02-05 | -17 | -93 | 20 | 25
-    </expanded>
-  </notation>
-```
 
 ## Following the Skill Based Approach
 
