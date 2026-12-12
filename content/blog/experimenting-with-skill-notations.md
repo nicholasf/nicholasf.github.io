@@ -188,8 +188,16 @@ In this project I have used [five evals](https://github.com/nicholasf/notations-
   4. Stale: 4 cases, in sessions only. A question is answered early, then the data changes and the question is asked again. The answer must use the new value.
   5. Recall: 1 case, in sessions only. It asks about a value shown 47 turns earlier without repeating the notation.
 
+So, basically, I've been concerned to measure the effectiveness of the notation pattern across these 5 criteria. The cases that are mentioned are particular examples of exercising the pattern. The question I've been running with throughout this post `"Among the rows ds:observations:first:8 ..."` is - surprise - a case itself I've called "first-case". I'll be discussing this case alongside "first-case-error" to draw conclusions about the notation pattern.
 
-So, basically, I've been concerned to measure the effectiveness of the notation pattern across these 5 criteria. The cases that are mentioned are particular examples of exercising the pattern. The question I've been running with throughout this post `"Among the rows ds:observations:first:8 ..."` is - surprise - a case itself. That we can 
+It's worth listing the other cases here, I think, as they frame a sense of how many dimensions you can consider bringing to a forming a measurement about whether or a piece of context engineering is working well.
+
+
+**
+
+cases table here with links
+
+** 
 
 
   Error cases is a subset of Single turn. Its three cases are among the 18, but they're scored separately because that's where Tool and MCP fall short.
