@@ -70,70 +70,66 @@ When the user supplies this in a conversation to an LLM, such as `"Give me the a
 
 So, the general pattern is useful in situations where a programmer can setup a mapping between a notation a user can employ and an expanded form that an LLM will receive, such as transforming a name into a dataset, trigger a background process that is represented by a process ID, etc..
 
-## Reasoning about Injection Across Different Agent Harnesses
-
 The functionality relies on substituting a notation with an expanded form. So, it's something like a transform or a map operation. 
+
+## The Basics: Prefix-Caching and the Skill Pattern across Agent-Harnesses
 
 The context is loaded and built by the agent-harness (pi, Claude Code) at startup. The user enters a message into the agent-harness' CLI, which then places the message into part of the context and sends it to the provider hosting the LLM. The LLM processes the message, builds its response, and sends it back to the agent-harness. Finally the agent-harness receives the context and organises it for the user to review the LLM's response. And this goes back and forward across a series of "turns" (conversational passes).
 
-The context document is append-only and is structured differently between harness-agents. This is because the makers of agent-harness utilise *prefix-caching*[^cc-prefix-caching] for optimal performance from LLMs. The operation is actually an appending of the expanded form after the notation into the context. 
+The context document is append-only and is structured differently between harness-agents. This is because the makers of agent-harness utilise *prefix-caching*[^cc-prefix-caching] for optimal performance from LLMs. In my blog-speak, the operation is actually an appending of the expanded form after the notation into the context. 
 
-A programming step needs to intercede in this rotation of the document for the notation to expanded form operation to work. Somewhere in these steps the 'ds:observations:first:7` block of text needs to be noticed and resolved to the first seven rows of the observations table. 
+A programming step needs to intercede in this rotation of the document for the operation to work. Somewhere in these steps the 'ds:observations:first:7` block of text needs to be noticed and resolved to the first seven rows of the observations table. 
 
-1. Injection is necessary rather than substitution due to prefix-caching[^cc-prefix-caching].
+Pi and Claude Code both have different context structures[^cc-agent-harness-context-differences]. They also have different ways of running skills[^cc-agent-harness-skill-differences]. These [pi](https://github.com/nicholasf/notations-in-prompts/blob/main/eval/au/raw-requests/pi/average-precipitation--skill.pretty.http) and [Claude Code](https://github.com/nicholasf/notations-in-prompts/blob/main/eval/au/raw-requests/claude-code/average-precipitation--skill.pretty.http) contexts have been generated via the [dataset skill](https://github.com/nicholasf/notations-in-prompts/tree/main/dataset/skill) in my example project. 
 
-2. Each agent-harness has its own lifecycle and patterns for processing the context but they conform to support the programming models of skills, tools and MCP generally.
-
-For 1 the Hugging Face explanation is fine. For 2, it's just understanding how each agent-harness is going to operate to allow you to extend it.
-
-I am focusing on explaining implementing a notation using a [skill](https://agentskills.io/specification), which are described by an open standard (https://agentskills.io/specification). [Below](.. link ..) I explain briefly how the notation pattern looks when used a tool and MCP. 
-
-So, generally, for the functionality to work it needs to fit into a programming window where the context is appended to, not changed - both the notation and expanded form are carried by the context to the LLM to respect prefix-caching. How this is done and how well this is used by the LLM become challenges. 
-
-Pi and Claude Code both have different context structures and different ways of accomodating skills[^cc-agent-harness-differences]. 
-
-Despite each agent-harness being different and each context it needs to respect the structure of skills, we can reason that skills need to be loaded and that scripts carried within them can be called by the agent-harness by "hooks" to generate and append to the context. 
-
-
-
-
-#### Generalised Contest and Skill Processing Lifecycle 
+Agent-harnesses allow for [skills to invoke programs housed within them](https://agentskills.io/specification#scripts%2F) at the same moments, using different techniques that do the same thing. Pi uses "extensions" and "events" and Claude Code uses "hooks". I'll just use "hook" when referring to it. 
 
 ```
-   agent harness                         ┌─ simplified context ─────────────────────────┐
-   at startup                            │                                              │
-     1 load the system prompt, ──────┬─► │ system prompt                                │ ┐
-       tool definitions, skills      ├─► │ tools                                        │ │
-       and project instructions      ├─► │ skills                                       │ │
-                                     └─► │ project instructions                         │ │ cached
-     2 call the skill at startup ──────► │ declaration   ds:{table}:first:{n} ...    5a │ │ prefix
-     (earlier turns, as below)           │  ... earlier turns ...                       │ ┘
-                                         │                                              │
-   when the user submits a message       │                                              │
-     3 add the message ────────────────► │ user: What is the lowest tmin in          5b │ ┐
-                                         │       ds:observations:first:8? ────────┐  5b │ │
-     4 call the skill on the message:    │                                        │     │ │
-       a find the notation               │                                        │     │ │
-       b resolve the notation            │                                        │     │ │
-       c append the expanded form ─────► │ expanded form: the first 8 rows ◄──────┘  5c │ │ appended
-     5 send the context to the model.    │ ─ ─ ─ sent to the model ─ ─ ─ ─ ─ ─ ─        │ │
-       The model, in order:              │                                              │ │
-       a finds the declaration           │                                              │ │
-       b finds the notation and          │                                              │ │
-         the question around it          │                                              │ │
-       c finds the expanded form         │                                              │ │
-       d works out the lowest tmin       │                                              │ │
-     6 add the reply and its result ───► │ assistant: The lowest tmin is -155,          │ │
-                                         │            in rows 7 and 8.                  │ ┘
-                                         └──────────────────────────────────────────────┘
+     agent harness                         ┌─ simplified context ─────────────────────────┐
+     at startup                            │                                              │
+       1 load the system prompt, ──────┬─► │ system prompt                                │ ┐
+         tool definitions, skills      ├─► │ tools                                        │ │
+         and project instructions      ├─► │ skills                                       │ │
+                                       └─► │ project instructions                         │ │
+       2 session start hook ─────────────► │ declaration   ds:{table}:first:{n} ...    5a │ │
+         appends the declaration           │┄┄ turn 1 ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│ │ cached
+     earlier turns, each one               │ user, expanded forms, assistant              │ │ prefix
+     as in turn n below                    │ ...                                          │ │
+                                           │┄┄ turn n-1 ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│ │
+                                           │ user, expanded forms, assistant              │ ┘
+     turn n starts when the user           │┄┄ turn n ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│
+     submits a message                     │                                              │
+       3 add the message ────────────────► │ user: Give me the average precipitation   5b │ ┐
+                                           │       in ds:observations:first:7 ──────┐  5b │ │
+       4 prompt submitted hook:            │                                        │     │ │
+         a finds the notation              │                                        │     │ │
+         b resolves the notation           │                                        │     │ │
+         c appends the expanded form ────► │ expanded form: the first 7 rows ◄──────┘  5c │ │
+       5 send the context to the model.    │ ─ ─ ─ sent to the model ─ ─ ─ ─ ─ ─ ─        │ │ turn n,
+         The model, in order:              │                                              │ │ appended
+         a finds the declaration           │                                              │ │
+         b finds the notation and          │                                              │ │
+           the question around it          │                                              │ │
+         c finds the expanded form         │                                              │ │
+         d works out the average prcp      │                                              │ │
+       6 add the reply and its result ───► │ assistant: The average prcp is 46.9          │ │
+                                           │            (tenths of a mm), about 4.7 mm.   │ ┘
+                                           └──────────────────────────────────────────────┘
+     turn n+1 starts with the next message: turns 1 to n join
+     the cached prefix, and turn n+1 is appended below them.
 ```
 
+Steps 2 and 4 have generalised **SessionStart** and **PromptSubmitted** hooks in the above diagram.
 
+Step 2, the SessionStart hook, uses [hooks.py](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/src/dataset_skill/hooks.py) and [notation.py](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/src/dataset_skill/notation.py) for loading the registered notation-keys from the metadata in the skill's [frontmatter](https://agentskills.io/specification#metadata-field). This means that [`ds:` notation key](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/SKILL.md) is introduced to the program as a piece of text to actively scan for in the context.
+
+Step 4 also uses [backend.py](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/src/dataset_skill/backend.py) and [sqlite_backend.py](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/src/dataset_skill/sqlite_backend.py) for its data access.  
+
+
+
+In the diagram below, the step 2 hooks tells the agent what notation-key symbols to scan for and step 4 resolves the actual notation into its expanded form.
 
 If you are familiar with RAG you will probably begin to notice some differences between it and this form of injection - particularly that this is not augmentation, only a part of the user message was transformed and it was done so outside of the LLM as part of the agent-harness' processing of the context. I'll go into that further below. 
-
-The actual resolution of the 
-
 
 
 
@@ -534,16 +530,10 @@ Prefix-cache angle: anything inserted before the latest messages invalidates the
 [^cc-weather-attribution]: the USA data is freely open. The Australian site says request ... etc.. I am contacting the Australian site currently and can remove the results here if they do not want their data uses. Provide URL.
 [^cc-prefix-caching]: See https://developers.cloudflare.com/workers-ai/features/prompt-caching and https://docs.vllm.ai/en/stable/design/prefix_caching/
 [^cc-xml-for-agents]: See https://www.anthropic.com/research/effective-context-engineering-for-ai-agents and https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices#structure-prompts-with-xml-tags
-[^cc-agent-harness-differences]: As part of all the testing I had to record contexts for [pi]((https://github.com/nicholasf/notations-in-prompts/tree/main/eval/us/contexts/pi)) and [Claude Code]((https://github.com/nicholasf/notations-in-prompts/tree/main/eval/us/contexts/claude-code)), modify them and run them in evals. The differences below are the ones relevant to call out for the explanation in this blog post.
-
-    **For context structure**
-
-    - pi sends an OpenAI-style chat request with the system prompt as the first message (role `system`), whereas Claude Code sends an Anthropic Messages request with the system prompt in a separate top-level `system` field.
+[^cc-agent-harness-context-differences]: pi sends an OpenAI-style chat request with the system prompt as the first message (role `system`), whereas Claude Code sends an Anthropic Messages request with the system prompt in a separate top-level `system` field.
     - System prompt size: about 2.7k characters in pi, about 6.2k in Claude Code.
     - Extra content: Claude Code adds `<system-reminder>` blocks inside the user's message, ahead of the user's text; pi sends the user's text alone.
-
-    **For how skills are found and loaded at startup**
-
+[^cc-agent-harness-skill-differences]:
     - pi adds each skill's name, description and path to the system prompt, and the model loads `SKILL.md`; `/skill:name` forces it ([pi skills](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md)).
     - Claude Code lists available skills in a system message ("The following skills are available for use with the Skill tool"), and the model loads one by calling the `Skill` tool; typing `/name` invokes it ([Claude Code skills](https://code.claude.com/docs/en/skills)).
 
