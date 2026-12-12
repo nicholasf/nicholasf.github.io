@@ -148,7 +148,7 @@ Steps 2 and 4 have generalised **SessionStart** and **PromptSubmitted** hooks in
 
 ## The Implementation
 
-I'm going to call out the shared functionality between the two implementations for pi and Claude Code, rather than focus on the programming around their integrations.
+I'm going to call out the shared functionality between pi and Claude Code, rather than focus on the programming around their integrations.
 
 Step 2, the SessionStart hook, uses [hooks.py](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/src/dataset_skill/hooks.py) and [notation.py](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/src/dataset_skill/notation.py) for loading the declared forms of the notations from the metadata in the skill's [frontmatter](https://raw.githubusercontent.com/nicholasf/notations-in-prompts/refs/heads/main/dataset/skill/SKILL.md).
 
@@ -171,12 +171,11 @@ The programming space for this sort of logic, during an agent-harness' loop to p
 
 These constraints aren't too problematic. It's no different from one system calling another in other scenarios, although the space feels snug when it's embedding programming logic within the agent-harness. It really depends on the kind of problem you are solving. And once you start seeing and exploring in this programming space the idea of context engineering becomes quite interesting - agent-harnesses can be written to face into particular limitations if necessary.
 
-## Following the Skill Based Approach
-
-
 ## Evals
 
-● There are five evals, listed in SUMMARY.md:
+Evals are a method of verifying that `"Give me the average precipitation in ds:observations:first:7"` actually ends up being functionally effective for the LLM's inference. 
+
+I have used five evals, listed in SUMMARY.md:
 
   1. Single turn: all 18 cases, each asked as the first message of a session.
   2. Error cases: the 3 cases in the error group, asked as single turns. The answer must report the error instead of guessing.
@@ -185,6 +184,17 @@ These constraints aren't too problematic. It's no different from one system call
   5. Recall: 1 case, in sessions only. It asks about a value shown 47 turns earlier without repeating the notation.
 
   Error cases is a subset of Single turn. Its three cases are among the 18, but they're scored separately because that's where Tool and MCP fall short.
+
+## Structured Determinism - The difference between Harness tools and MCP tools
+
+As mentioned, I have implemented the dataset notation in a tool and MCP form. In the first case, a dataset tool is configured within the agent-harness, in the second a MCP server fronts a separate dataset tool. The MCP implementation is much the same except the model decides to use the MCP protocol to call back to a tool fronted by an MCP server.
+
+In both cases, an instruction set is built into the context at startup that explains to the LLM how to act, i.e. that a capability exists within the harness that it can *and should* call back to in order to work with `"Give me the average precipitation in `ds:observations:first:7`". 
+
+The skill implementation is functionally better by roughly 14% on the Australian dataset in accuracy. I can say this because of the evals I have built, which I am about to explain. There is a results table below. What's the difference between the skill and tools approach then?
+
+The skills approach uses a program to build the expanded form. A model is much poorer at understanding how to do it. 
+
 
 ## Contrast with RAG
 
