@@ -72,7 +72,7 @@ So, the general pattern is useful in situations where a programmer can setup a m
 
 The functionality relies on substituting a notation with an expanded form. So, it's something like a transform or a map operation. 
 
-## The Basics: Prefix-Caching and the Skill Pattern across Agent-Harnesses
+## The Basics: Prefix-Caching and the Notation as a Skill Pattern across Agent-Harnesses
 
 The context is loaded and built by the agent-harness (pi, Claude Code) at startup. The user enters a message into the agent-harness' CLI, which then places the message into part of the context and sends it to the provider hosting the LLM. The LLM processes the message, builds its response, and sends it back to the agent-harness. Finally the agent-harness receives the context and organises it for the user to review the LLM's response. And this goes back and forward across a series of "turns" (conversational passes).
 
@@ -84,56 +84,111 @@ Pi and Claude Code both have different context structures[^cc-agent-harness-cont
 
 Agent-harnesses allow for [skills to invoke programs housed within them](https://agentskills.io/specification#scripts%2F) at the same moments, using different techniques that do the same thing. Pi uses "extensions" and "events" and Claude Code uses "hooks". I'll just use "hook" when referring to it. 
 
+
+
 ```
-     agent harness                         ┌─ simplified context ─────────────────────────┐
-     at startup                            │                                              │
-       1 load the system prompt, ──────┬─► │ system prompt                                │ ┐
-         tool definitions, skills      ├─► │ tools                                        │ │
-         and project instructions      ├─► │ skills                                       │ │
-                                       └─► │ project instructions                         │ │
-       2 session start hook ─────────────► │ declaration   ds:{table}:first:{n} ...    5a │ │
-         appends the declaration           │┄┄ turn 1 ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│ │ cached
-     earlier turns, each one               │ user, expanded forms, assistant              │ │ prefix
-     as in turn n below                    │ ...                                          │ │
-                                           │┄┄ turn n-1 ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│ │
-                                           │ user, expanded forms, assistant              │ ┘
-     turn n starts when the user           │┄┄ turn n ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│
-     submits a message                     │                                              │
-       3 add the message ────────────────► │ user: Give me the average precipitation   5b │ ┐
-                                           │       in ds:observations:first:7 ──────┐  5b │ │
-       4 prompt submitted hook:            │                                        │     │ │
-         a finds the notation              │                                        │     │ │
-         b resolves the notation           │                                        │     │ │
-         c appends the expanded form ────► │ expanded form: the first 7 rows ◄──────┘  5c │ │
-       5 send the context to the model.    │ ─ ─ ─ sent to the model ─ ─ ─ ─ ─ ─ ─        │ │ turn n,
-         The model, in order:              │                                              │ │ appended
-         a finds the declaration           │                                              │ │
-         b finds the notation and          │                                              │ │
-           the question around it          │                                              │ │
-         c finds the expanded form         │                                              │ │
-         d works out the average prcp      │                                              │ │
-       6 add the reply and its result ───► │ assistant: The average prcp is 46.9          │ │
-                                           │            (tenths of a mm), about 4.7 mm.   │ ┘
-                                           └──────────────────────────────────────────────┘
-     turn n+1 starts with the next message: turns 1 to n join
-     the cached prefix, and turn n+1 is appended below them.
+   agent harness                         ┌─ simplified context ───────────────────────────────────────────────┐
+   at startup                            │                                                                    │
+     1 load the system prompt, ──────┬─► │ system prompt                                                      │ ┐
+       tool definitions, skills      ├─► │ tools                                                              │ │
+       and project instructions      ├─► │ skills                                                             │ │
+                                     └─► │ project instructions                                               │ │
+     2 session start hook ─────────────► │ <notation-key source="dataset" key="ds">                        5a │ │
+       appends the declaration           │   <form>                                                           │ │
+                                         │     <pattern>ds:{table}</pattern>                                  │ │
+                                         │     <description>row count, columns, foreign keys</description>    │ │
+                                         │   </form>                                                          │ │
+                                         │   ... one <form> for each of the other four forms ...              │ │
+                                         │ </notation-key>                                                    │ │ cached
+                                         │┄┄ turn 1 ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│ │ prefix
+   earlier turns, each one               │ user, <notation> blocks, assistant                                 │ │
+   as in turn n below                    │ ...                                                                │ │
+                                         │┄┄ turn n-1 ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│ │
+                                         │ user, <notation> blocks, assistant                                 │ ┘
+   turn n starts when the user           │┄┄ turn n ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│
+   submits a message                     │                                                                    │
+     3 add the message ────────────────► │ user: Give me the average precipitation                         5b │ ┐
+                                         │       in ds:observations:first:7                                5b │ │
+     4 prompt submitted hook:            │                                                                    │ │
+       a finds the notation              │                                                                    │ │
+       b resolves the notation           │                                                                    │ │
+       c appends the expanded form ────► │ <notation source="dataset" key="ds"                             5c │ │
+                                         │           ref="ds:observations:first:7">                           │ │
+                                         │   <instruction>This is the data ds:observations:first:7 in         │ │
+                                         │     the user's message refers to, already looked up. Your          │ │
+                                         │     role is to evaluate it: answer from it. There is nothing       │ │
+                                         │     more to fetch.</instruction>                                   │ │
+                                         │   <expanded>                                                       │ │
+                                         │     First 7 rows of table observations (of 112):                   │ │
+                                         │     station_id | date | tmax | tmin | prcp | snow                  │ │
+                                         │     ASN00015590 | 2026-02-01 | 401 | 279 | 0 | NULL                │ │
+                                         │     ASN00015590 | 2026-02-02 | 360 | 237 | 0 | NULL                │ │
+                                         │     ASN00015590 | 2026-02-03 | 347 | 221 | 0 | NULL                │ │
+                                         │     ASN00015590 | 2026-02-04 | 361 | 249 | 0 | NULL                │ │
+                                         │     ASN00015590 | 2026-02-05 | 360 | 227 | 16 | NULL               │ │
+                                         │     ASN00015590 | 2026-02-06 | 311 | 231 | 16 | NULL               │ │
+                                         │     ASN00015590 | 2026-02-07 | 307 | 217 | 296 | NULL              │ │
+                                         │   </expanded>                                                      │ │
+                                         │ </notation>                                                        │ │
+     5 send the context to the model.    │ ─ ─ ─ sent to the model ─ ─ ─ ─ ─ ─ ─                              │ │ turn n,
+       The model, in order:              │                                                                    │ │ appended
+       a finds the declaration           │                                                                    │ │
+       b finds the notation and          │                                                                    │ │
+         the question around it          │                                                                    │ │
+       c finds the expanded form         │                                                                    │ │
+       d works out the average prcp      │                                                                    │ │
+     6 add the reply and its result ───► │ assistant: The average prcp is 46.9 (tenths of a mm),              │ │
+                                         │            about 4.7 mm.                                           │ ┘
+                                         └────────────────────────────────────────────────────────────────────┘
+   turn n+1 starts with the next message: turns 1 to n join
+   the cached prefix, and turn n+1 is appended below them.
 ```
 
 Steps 2 and 4 have generalised **SessionStart** and **PromptSubmitted** hooks in the above diagram.
 
-Step 2, the SessionStart hook, uses [hooks.py](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/src/dataset_skill/hooks.py) and [notation.py](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/src/dataset_skill/notation.py) for loading the registered notation-keys from the metadata in the skill's [frontmatter](https://agentskills.io/specification#metadata-field). This means that [`ds:` notation key](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/SKILL.md) is introduced to the program as a piece of text to actively scan for in the context. So any `ds:` prefix will be processed - `ds:observations:first:7`, `ds:typo:etc` - for a payload to be resolved.
+## The Implementation
+
+I'm going to call out the shared functionality between the two implementations for pi and Claude Code, rather than focus on the programming around their integrations.
+
+Step 2, the SessionStart hook, uses [hooks.py](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/src/dataset_skill/hooks.py) and [notation.py](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/src/dataset_skill/notation.py) for loading the declared forms of the notations from the metadata in the skill's [frontmatter](https://raw.githubusercontent.com/nicholasf/notations-in-prompts/refs/heads/main/dataset/skill/SKILL.md).
+
+During my testing with evals, I discovered that meta questions (such as "which notation can list the first n rows of a table?") put to the model could not be answered without the declaration table early in the context explaining the various forms notations are based on. ***I will explain this a bit more below*** So step 2 inserts data to make the pattern between the notations and the various uses of them clearer for its own inference.
+
+The declaration is inserted into the context in XML format, following the recommendation made by Anthropic[^cc-xml-for-agents]. So, XML within JSON, for the sake of a clear semantic format for the LLM to notice data it is asked to work with. I haven't tested results without following this convention, it seems obviously useful. The declaration explains that there is a notation-key, and the forms of notations to expect, along with a matching pattern and a description of what the notation form does.
 
 Step 4 handles the resolution, after the user submits their prompt, using the same scripts but also needs [sqlite_backend.py](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/src/dataset_skill/sqlite_backend.py) for the database lookup. 
 
 
 
+The programming space for this sort of logic, during an agent-harness' loop to produce the context, also means other limitations and general awarenesses that are specific to pi and Claude. I've considered
 
-If you are familiar with RAG you will probably begin to notice some differences between it and this form of injection - particularly that this is not augmentation, only a part of the user message was transformed and it was done so outside of the LLM as part of the agent-harness' processing of the context. I'll go into that further below. 
+- Time limits - for example pi has a 5 second limit on an extension call
+- Failure never blocks the prompt - robust error handling internally so the skill layer doesn't fault the agent-harness
+- Size limits - I've added sensible limits (20) for the amount of rows fetched so the query can't be used abusively to be slow
+- Read-only database access
+- Context discipline (prefix caching)
+- Only intended notations are processed - some sensible defaults for noticing the notation text
 
+These constraints aren't too problematic. It's no different from one system calling another in other scenarios, although the space feels snug when it's embedding programming logic within the agent-harness. It really depends on the kind of problem you are solving. And once you start seeing and exploring in this programming space the idea of context engineering becomes quite interesting - agent-harnesses can be written to face into particular limitations if necessary.
 
+Finally, the notations and the expanded form are expressed in XML, following the recommendation made by Anthropic[^cc-xml-for-agents]. So, in Step 2, the act
 
+```
+  <notation-key source="dataset" key="ds">
+    ...  
+    <form>
+      <pattern>ds:{table}:first</pattern>
+      <description>the first 5 rows, in table order</description>
+    </form>
+    <form>
+      <pattern>ds:{table}:first:{n}</pattern>
+      <description>the first n rows, in table order (n from 1 to 20)</description>
+    </form>
+    ...
+  </notation-key>
+```
 
-As part of that I've followed Anthropic's recommendations to use XML[^cc-xml-for-agents] for the instructions I inject into each context.  
+as part of that I've followed Anthropic's recommendations to use XML[^cc-xml-for-agents] for the instructions I inject into each context.  
 
 ```
 ds:observations:first
@@ -528,7 +583,6 @@ Prefix-cache angle: anything inserted before the latest messages invalidates the
 [^cc-@]: For pi, the file path is referenced as a @path in the text of the context then passed to the LLM, which [decides whether to use a file read tool to open it](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/src/core/tools/path-utils.ts). For Claude Code, the harness finds the notation and [includes the file's contents in the context if it's an appropriate size](https://code.claude.com/docs/en/common-workflows#reference-files-and-directories), sending the full file contents to the model. 
 [^cc-weather-attribution]: the USA data is freely open. The Australian site says request ... etc.. I am contacting the Australian site currently and can remove the results here if they do not want their data uses. Provide URL.
 [^cc-prefix-caching]: See https://developers.cloudflare.com/workers-ai/features/prompt-caching and https://docs.vllm.ai/en/stable/design/prefix_caching/
-[^cc-xml-for-agents]: See https://www.anthropic.com/research/effective-context-engineering-for-ai-agents and https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices#structure-prompts-with-xml-tags
 [^cc-agent-harness-context-differences]: pi sends an OpenAI-style chat request with the system prompt as the first message (role `system`), whereas Claude Code sends an Anthropic Messages request with the system prompt in a separate top-level `system` field.
     - System prompt size: about 2.7k characters in pi, about 6.2k in Claude Code.
     - Extra content: Claude Code adds `<system-reminder>` blocks inside the user's message, ahead of the user's text; pi sends the user's text alone.
@@ -544,3 +598,4 @@ Prefix-cache angle: anything inserted before the latest messages invalidates the
     **Where the added content lands**
     - For pi the `<notation-key>` declaration and the `<notation>` blocks arrive as a separate user message after the user's prompt. The declaration is added on the first user prompt.
     - Claude Code: the same content arrives as a system message after the user's message, labelled "SessionStart hook additional context:", with the date appended. The declaration comes from `SessionStart` and appears once per session.
+[^cc-xml-for-agents]: See https://www.anthropic.com/research/effective-context-engineering-for-ai-agents and https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices#structure-prompts-with-xml-tags
