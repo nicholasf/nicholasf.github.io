@@ -44,7 +44,7 @@ The [example project defines four notations](https://github.com/nicholasf/notati
 
 Where a notation fits a **notation-key:payload** pattern. The notation-key is what lets a program notice it in the context to do something with it. The **payload** is just data picked up after the notation-key as an input string that the resolver layer can use. In the above I've chosen `ds` for dataset and have three notations that carry a **{table}** parameter. From there simple conventions can be mapped to different parts of the input string, delimited by a colon, to map to further parameters.
 
-I'm going to focus on the example notation of `ds:observations:first:8` using the Australian dataset.
+I'm going to focus on the example notation of `ds:observations:first:8` using the Australian dataset, where tmin is a day's minimum temperature, in tenths of a degree Celsius (217 = 21.7 °C). This will mean we end up looking for the lowest temperature in the first eight rows of weather data recorded at Alice Springs Airport in February 2026.
 
 When the user supplies this in a conversation to an LLM, such as `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"` the rough process is
 
@@ -159,9 +159,9 @@ During my testing with evals, I discovered that meta questions (such as "which n
 
 The declaration is inserted into the context in XML format, following the recommendation made by Anthropic[^cc-xml-for-agents]. So, XML within JSON, for the sake of a clear semantic format for the LLM to notice data it is asked to work with. I haven't tested results without following this convention, it seems obviously useful. The declaration explains that there is a notation-key, and the forms of notations to expect, along with a matching pattern and a description of what the notation form does.
 
-Step 4 handles the resolution, after the user submits their prompt, into the expanded form. Each time it is run it is handed the latest message from the user. It reads the notation-key from the skill's frontmatter and essentially uses a regex to scan the users' latest message for each match to a notation form there. When it finds the match it extracts a payload and uses it - in this case, it also needs [sqlite_backend.py](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/src/dataset_skill/sqlite_backend.py) for the database lookup.
+Step 4 handles the resolution, after the user submits their prompt, into the expanded form. Each time it is run it is handed the latest message from the user. It reads the notation-key from the skill's frontmatter and essentially uses a regex to scan the users' latest message for each match to a notation form there. When it finds the match it extracts a payload and uses it - in this case, it also needs [sqlite_backend.py](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/src/dataset_skill/sqlite_backend.py) for the database lookup. 
 
-As we'll see below, when I go into evals and testing, this builds a series of instructions into the context that an LLM can reliably process and use.
+As you can see, the expanded form also contains an `<instruction>` element, which I added during my testing to lift the correctness scores of the model's inference when interpreting the data (discussed soon below).  
 
 The programming space for this sort of logic, during an agent-harness' loop to produce the context, also means other limitations and general awarenesses that are specific to pi and Claude. I've considered
 
@@ -172,17 +172,15 @@ The programming space for this sort of logic, during an agent-harness' loop to p
 - Context discipline (prefix caching)
 - Only intended notations are processed - some sensible defaults for noticing the notation text
 
-These constraints aren't too problematic. It's no different from one system calling another in other scenarios, although the space feels snug when it's embedding programming logic within the agent-harness. It really depends on the kind of problem you are solving. And once you start seeing and exploring in this programming space the idea of context engineering becomes quite interesting - agent-harnesses can be written to face into particular limitations if necessary.
+These constraints aren't too problematic. It's no different from one system calling another in other scenarios, although the space feels snug when it's embedding programming logic within the agent-harness. It really depends on the kind of problem you a It is also the `first-count` case in my evals. re solving. And once you start seeing and exploring in this programming space the idea of context engineering becomes quite interesting - agent-harnesses can be written to face into particular limitations if necessary.
 
-## Evals
+## Evals - Gates for Measuring Functional Quality of Interaction with LLMs
 
-** adjust to the "first-count case" - ds:observations:first:8 - across the blog. Discuss those finds as one case. Then compare it to the first-count-error case.
+Evals are a method of verifying that our leading question `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"` actually ends up being functionally effective for the LLM's inference. 
 
-Evals are a method of verifying that `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"` actually ends up being functionally effective for the LLM's inference. Understanding how to get the best result from an LLM means considering its constraints, such as context length and rot, but also considering nuances that tests its accuracy with the data, such as pptentially confusing wording in a question relating to a notation.
+They are synonymous with "gate" - an "is this in or out?" measurement for understanding of how an LLM is participating in a larger system. 
 
-
-
-I have used five evals, listed in SUMMARY.md:
+In this project I have used [five evals](https://github.com/nicholasf/notations-in-prompts/blob/main/SUMMARY.md#the-evals) to evaluate the pattern effectiveness with the Australian and North American weather datasets.
 
   1. Single turn: all 18 cases, each asked as the first message of a session.
   2. Error cases: the 3 cases in the error group, asked as single turns. The answer must report the error instead of guessing.
@@ -190,12 +188,27 @@ I have used five evals, listed in SUMMARY.md:
   4. Stale: 4 cases, in sessions only. A question is answered early, then the data changes and the question is asked again. The answer must use the new value.
   5. Recall: 1 case, in sessions only. It asks about a value shown 47 turns earlier without repeating the notation.
 
+
+So, basically, I've been concerned to measure the effectiveness of the notation pattern across these 5 criteria. The cases that are mentioned are particular examples of exercising the pattern. The question I've been running with throughout this post `"Among the rows ds:observations:first:8 ..."` is - surprise - a case itself. That we can 
+
+
   Error cases is a subset of Single turn. Its three cases are among the 18, but they're scored separately because that's where Tool and MCP fall short.
+
+
+  Programming was usually based on reasoning about the deterministic outcome of functions. Painting boundaries around randomness, side-effects and other non-deterministic outcomes within programming is generally a harder topic.  
+
+Once you integrate an LLM into a causal chain you are introducing variance in the results it can produce. By building evals you construct a list of measurements that help you understand what you are letting in.
+
+This is new. 
+
+
+ Understanding how to get the best result from an LLM means considering its constraints, such as context length and rot, but also considering nuances that tests its accuracy with the data, such as pptentially confusing wording in a question relating to a notation.
+
 
 ## Structuring Programming Points for Determinism - The difference between Harness tools and MCP tools
 
 As mentioned, I have implemented the dataset notation in a tool and MCP form. In the first case, a dataset tool is configured within the agent-harness, in the second a MCP server fronts a separate dataset tEvals are a method of verifying that `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"` actually ends up being functionally effective for the LLM's inference. I've built them to consider various scenarios.
-
+ It is also the `first-count` case in my evals. 
 ool. The MCP implementation is much the same except the model decides to use the MCP protocol to call back to a tool fronted by an MCP server.
 
 In both cases, an instruction set is built into the context at startup that explains to the LLM how to act, i.e. that a capability exists within the harness that it can *and should* call back to in order to work with `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"`. 
