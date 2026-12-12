@@ -40,20 +40,20 @@ The [example project defines four notations](https://github.com/nicholasf/notati
 
 | Notation | Parameters | Gives | Example |
 |---|---|---|---|
-| `ds:{table}:first:{n}` | `{table}`; `{n}`: optional, a count from 1 to 20, default 5 | The first n rows, in table order, and the table's row count | `ds:observations:first` (5 rows), `ds:observations:first:7` |
+| `ds:{table}:first:{n}` | `{table}`; `{n}`: optional, a count from 1 to 20, default 5 | The first n rows, in table order, and the table's row count | `ds:observations:first` (5 rows), `ds:observations:first:8` |
 
 Where a notation fits a **notation-key:payload** pattern. The notation-key is what lets a program notice it in the context to do something with it. The **payload** is just data picked up after the notation-key as an input string that the resolver layer can use. In the above I've chosen `ds` for dataset and have three notations that carry a **{table}** parameter. From there simple conventions can be mapped to different parts of the input string, delimited by a colon, to map to further parameters.
 
-I'm going to focus on the example notation of `ds:observations:first:7` using the Australian dataset. 
+I'm going to focus on the example notation of `ds:observations:first:8` using the Australian dataset.
 
-When the user supplies this in a conversation to an LLM, such as `"Give me the average precipitation in ds:observations:first:7"` the rough process is
+When the user supplies this in a conversation to an LLM, such as `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"` the rough process is
 
 1. a script that is part of the skill will notice the notation in the context, it will do this by noticing scanning the contents of the context, looking for the notation-key `ds:`
-2. the script will then resolve the payload after the notation key, in this case it translates the notation to a command that runs an SQL query `SELECT * FROM "observations" ORDER BY rowid LIMIT 7`
+2. the script will then resolve the payload after the notation key, in this case it translates the notation to a command that runs an SQL query `SELECT * FROM "observations" ORDER BY rowid LIMIT 8`
 3. the script then ensures the expanded form is used by the LLM instead of the notation, the intention is for the LLM to process 
 
 ```
-"Give me the average precipitation in 
+"Among the rows
 
   station_id     date          tmax  tmin  prcp
   ('ASN00015590', '2026-02-01', 401, 279, 0)
@@ -63,10 +63,12 @@ When the user supplies this in a conversation to an LLM, such as `"Give me the a
   ('ASN00015590', '2026-02-05', 360, 227, 16)
   ('ASN00015590', '2026-02-06', 311, 231, 16)
   ('ASN00015590', '2026-02-07', 307, 217, 296)
-"
+  ('ASN00015590', '2026-02-08', 349, 235, 50)
+
+shows, what is the lowest tmin value?"
 ```
 
-4. The LLM should reply with an answer of "4.7 mm a day", representing the average waterfall per day in the 7 day window at Alice Springs Airport, NT, in Feburary 2026, where `prcp` is precipitation measured in tenths of a millimetre (e.g. the `296` is `29.6` mm).
+4. The LLM should reply with an answer of "217", the lowest minimum temperature in the 8 day window at Alice Springs Airport, NT, in February 2026, recorded on 2026-02-07, where `tmin` is measured in tenths of a degree Celsius (i.e. `217` is `21.7` °C).
 
 So, the general pattern is useful in situations where a programmer can setup a mapping between a notation a user can employ and an expanded form that an LLM will receive, such as transforming a name into a dataset, trigger a background process that is represented by a process ID, etc..
 
@@ -78,9 +80,9 @@ The context is loaded and built by the agent-harness (pi, Claude Code) at startu
 
 The context document is append-only and is structured differently between harness-agents. This is because the makers of agent-harness utilise *prefix-caching*[^cc-prefix-caching] for optimal performance from LLMs. In my blog-speak, the operation is actually an appending of the expanded form after the notation into the context. 
 
-A programming step needs to intercede in this rotation of the document for the operation to work. Somewhere in these steps the 'ds:observations:first:7` block of text needs to be noticed and resolved to the first seven rows of the observations table. 
+A programming step needs to intercede in this rotation of the document for the operation to work. Somewhere in these steps the `ds:observations:first:8` block of text needs to be noticed and resolved to the first eight rows of the observations table. 
 
-Pi and Claude Code both have different context structures[^cc-agent-harness-context-differences]. They also have different ways of running skills[^cc-agent-harness-skill-differences]. These [pi](https://github.com/nicholasf/notations-in-prompts/blob/main/eval/au/raw-requests/pi/average-precipitation--skill.pretty.http) and [Claude Code](https://github.com/nicholasf/notations-in-prompts/blob/main/eval/au/raw-requests/claude-code/average-precipitation--skill.pretty.http) contexts have been generated via the [dataset skill](https://github.com/nicholasf/notations-in-prompts/tree/main/dataset/skill) in my example project. 
+Pi and Claude Code both have different context structures[^cc-agent-harness-context-differences]. They also have different ways of running skills[^cc-agent-harness-skill-differences]. These [pi](https://github.com/nicholasf/notations-in-prompts/blob/main/eval/au/raw-requests/pi/first-count--skill.pretty.http) and [Claude Code](https://github.com/nicholasf/notations-in-prompts/blob/main/eval/au/raw-requests/claude-code/first-count--skill.pretty.http) contexts have been generated via the [dataset skill](https://github.com/nicholasf/notations-in-prompts/tree/main/dataset/skill) in my example project. 
 
 Agent-harnesses allow for [skills to invoke programs housed within them](https://agentskills.io/specification#scripts%2F) at the same moments, using different techniques that do the same thing. Pi uses "extensions" and "events" and Claude Code uses "hooks". I'll just use "hook" when referring to it. 
 
@@ -107,19 +109,19 @@ Agent-harnesses allow for [skills to invoke programs housed within them](https:/
                                          │ user, <notation> blocks, assistant                                 │ ┘
    turn n starts when the user           │┄┄ turn n ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│
    submits a message                     │                                                                    │
-     3 add the message ────────────────► │ user: Give me the average precipitation                         5b │ ┐
-                                         │       in ds:observations:first:7                                5b │ │
+     3 add the message ────────────────► │ user: Among the rows ds:observations:first:8                    5b │ ┐
+                                         │       shows, what is the lowest tmin value?                     5b │ │
      4 prompt submitted hook:            │                                                                    │ │
        a finds the notation              │                                                                    │ │
        b resolves the notation           │                                                                    │ │
        c appends the expanded form ────► │ <notation source="dataset" key="ds"                             5c │ │
-                                         │           ref="ds:observations:first:7">                           │ │
-                                         │   <instruction>This is the data ds:observations:first:7 in         │ │
+                                         │           ref="ds:observations:first:8">                           │ │
+                                         │   <instruction>This is the data ds:observations:first:8 in         │ │
                                          │     the user's message refers to, already looked up. Your          │ │
                                          │     role is to evaluate it: answer from it. There is nothing       │ │
                                          │     more to fetch.</instruction>                                   │ │
                                          │   <expanded>                                                       │ │
-                                         │     First 7 rows of table observations (of 112):                   │ │
+                                         │     First 8 rows of table observations (of 112):                   │ │
                                          │     station_id | date | tmax | tmin | prcp | snow                  │ │
                                          │     ASN00015590 | 2026-02-01 | 401 | 279 | 0 | NULL                │ │
                                          │     ASN00015590 | 2026-02-02 | 360 | 237 | 0 | NULL                │ │
@@ -128,6 +130,7 @@ Agent-harnesses allow for [skills to invoke programs housed within them](https:/
                                          │     ASN00015590 | 2026-02-05 | 360 | 227 | 16 | NULL               │ │
                                          │     ASN00015590 | 2026-02-06 | 311 | 231 | 16 | NULL               │ │
                                          │     ASN00015590 | 2026-02-07 | 307 | 217 | 296 | NULL              │ │
+                                         │     ASN00015590 | 2026-02-08 | 349 | 235 | 50 | NULL               │ │
                                          │   </expanded>                                                      │ │
                                          │ </notation>                                                        │ │
      5 send the context to the model.    │ ─ ─ ─ sent to the model ─ ─ ─ ─ ─ ─ ─                              │ │ turn n,
@@ -136,9 +139,9 @@ Agent-harnesses allow for [skills to invoke programs housed within them](https:/
        b finds the notation and          │                                                                    │ │
          the question around it          │                                                                    │ │
        c finds the expanded form         │                                                                    │ │
-       d works out the average prcp      │                                                                    │ │
-     6 add the reply and its result ───► │ assistant: The average prcp is 46.9 (tenths of a mm),              │ │
-                                         │            about 4.7 mm.                                           │ ┘
+       d works out the lowest tmin       │                                                                    │ │
+     6 add the reply and its result ───► │ assistant: The lowest tmin is 217 (21.7 °C), on                    │ │
+                                         │            2026-02-07.                                             │ ┘
                                          └────────────────────────────────────────────────────────────────────┘
    turn n+1 starts with the next message: turns 1 to n join
    the cached prefix, and turn n+1 is appended below them.
@@ -173,7 +176,9 @@ These constraints aren't too problematic. It's no different from one system call
 
 ## Evals
 
-Evals are a method of verifying that `"Give me the average precipitation in ds:observations:first:7"` actually ends up being functionally effective for the LLM's inference. Understanding how to get the best result from an LLM means considering its constraints, such as context length and rot, but also considering nuances that tests its accuracy with the data, such as pptentially confusing wording in a question relating to a notation.
+** adjust to the "first-count case" - ds:observations:first:8 - across the blog. Discuss those finds as one case. Then compare it to the first-count-error case.
+
+Evals are a method of verifying that `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"` actually ends up being functionally effective for the LLM's inference. Understanding how to get the best result from an LLM means considering its constraints, such as context length and rot, but also considering nuances that tests its accuracy with the data, such as pptentially confusing wording in a question relating to a notation.
 
 
 
@@ -187,13 +192,13 @@ I have used five evals, listed in SUMMARY.md:
 
   Error cases is a subset of Single turn. Its three cases are among the 18, but they're scored separately because that's where Tool and MCP fall short.
 
-## Structured Determinism - The difference between Harness tools and MCP tools
+## Structuring Programming Points for Determinism - The difference between Harness tools and MCP tools
 
-As mentioned, I have implemented the dataset notation in a tool and MCP form. In the first case, a dataset tool is configured within the agent-harness, in the second a MCP server fronts a separate dataset tEvals are a method of verifying that `"Give me the average precipitation in ds:observations:first:7"` actually ends up being functionally effective for the LLM's inference. I've built them to consider various scenarios.
+As mentioned, I have implemented the dataset notation in a tool and MCP form. In the first case, a dataset tool is configured within the agent-harness, in the second a MCP server fronts a separate dataset tEvals are a method of verifying that `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"` actually ends up being functionally effective for the LLM's inference. I've built them to consider various scenarios.
 
 ool. The MCP implementation is much the same except the model decides to use the MCP protocol to call back to a tool fronted by an MCP server.
 
-In both cases, an instruction set is built into the context at startup that explains to the LLM how to act, i.e. that a capability exists within the harness that it can *and should* call back to in order to work with `"Give me the average precipitation in `ds:observations:first:7`". 
+In both cases, an instruction set is built into the context at startup that explains to the LLM how to act, i.e. that a capability exists within the harness that it can *and should* call back to in order to work with `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"`. 
 
 The skill implementation is functionally better by roughly 14% on the Australian dataset in accuracy. I can say this because of the evals I have built, which I am about to explain. There is a results table below. What's the difference between the skill and tools approach then?
 
