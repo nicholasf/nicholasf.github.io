@@ -121,13 +121,12 @@ Agent-harnesses allow for [skills to invoke programs housed within them](https:/
 
 Steps 2 and 4 have generalised **SessionStart** and **PromptSubmitted** hooks in the above diagram.
 
-Step 2, the SessionStart hook, uses [hooks.py](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/src/dataset_skill/hooks.py) and [notation.py](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/src/dataset_skill/notation.py) for loading the registered notation-keys from the metadata in the skill's [frontmatter](https://agentskills.io/specification#metadata-field). This means that [`ds:` notation key](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/SKILL.md) is introduced to the program as a piece of text to actively scan for in the context.
+Step 2, the SessionStart hook, uses [hooks.py](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/src/dataset_skill/hooks.py) and [notation.py](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/src/dataset_skill/notation.py) for loading the registered notation-keys from the metadata in the skill's [frontmatter](https://agentskills.io/specification#metadata-field). This means that [`ds:` notation key](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/SKILL.md) is introduced to the program as a piece of text to actively scan for in the context. So any `ds:` prefix will be processed - `ds:observations:first:7`, `ds:typo:etc` - for a payload to be resolved.
 
-Step 4 also uses [backend.py](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/src/dataset_skill/backend.py) and [sqlite_backend.py](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/src/dataset_skill/sqlite_backend.py) for its data access.  
+Step 4 handles the resolution, after the user submits their prompt, using the same scripts but also needs [sqlite_backend.py](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/src/dataset_skill/sqlite_backend.py) for the database lookup. 
 
 
 
-In the diagram below, the step 2 hooks tells the agent what notation-key symbols to scan for and step 4 resolves the actual notation into its expanded form.
 
 If you are familiar with RAG you will probably begin to notice some differences between it and this form of injection - particularly that this is not augmentation, only a part of the user message was transformed and it was done so outside of the LLM as part of the agent-harness' processing of the context. I'll go into that further below. 
 
