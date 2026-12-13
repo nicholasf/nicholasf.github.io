@@ -372,7 +372,7 @@ Firstly, let's go over what the tool and MCP implementations actually did.
 
 ### Failures on the Error Case Eval - Repairing Notations, Concealing Errors and Hallucinations
 
-The failures aren't particularly damning, although there were some hallucinations.
+The failures aren't [particularly damning](https://github.com/nicholasf/notations-in-prompts/blob/main/ERROR-CASE-FAILURES.md), although there were some hallucinations.
 
 One example - in the `sql-error` case running in MCP, the resolver returned a real error twice (`no such column: prcpp`) and the model instead said that a "transient resolver glitch" had occurred, corrected the SQL query using the correct column name (`prcp`) and continued.
 
