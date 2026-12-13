@@ -1,6 +1,6 @@
 +++
 date = '2026-11-08T18:52:04+11:00'
-draft = true
+draft = false
 title = 'Notations - a Verification of a Context Injection Pattern Using qwen3.8-27B'
 +++
 
