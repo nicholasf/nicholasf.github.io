@@ -4,7 +4,7 @@ draft = false
 title = 'Notations - a Verification of a Context Injection Pattern Using qwen3.8-27B'
 +++
 
-I've been experimenting with a form of context injection that sets **notations** into user prompts for later expansion and eventual inference in the receiving LLM. It's turned into a context engineering experiment over a few weekends. Like everyone, I've been building fundamentals for applying LLMs to problems in the last 18 months. This particular problem has been interesting as it's involved posing a programming approach against the stochasm of integrated models which, in turn, has opened up context engineering, agent-harnesses, verification and helped me reinforce some opinions about using LLMs.
+I've been experimenting with a form of context injection that sets **notations** into user prompts for later expansion and eventual inference in the receiving LLM. It's turned into a context engineering experiment over a few weekends. Like everyone, I've been building fundamentals for applying LLMs to problems in the last 18 months or so. This particular problem has been interesting as it's involved posing a programming approach against the stochasm of integrated models which, in turn, has opened up context engineering, agent-harnesses, verification and helped me reinforce some opinions about using LLMs.
 
 First, for a definition, by "context injection" I mean an intermediary program adding content to the context, the document passed between a user and an LLM, so that the LLM can infer things from it. This is not the same thing as [prompt injection](https://en.wikipedia.org/wiki/Prompt_injection), although one can be used to perform the other. RAG is a clear example: an AI layer between the user and the LLM finds content in a prepared datastore that is similar to the whole prompt, and adds it to the context. 
 
@@ -12,31 +12,31 @@ I'm using "notation" to describe a shorthand or content address or something clo
 
 I think these are useful differences. If it's a small pattern I've learnt a lot by dwelling here and pulling apart its different combinations. 
 
-It has prior art. For example, when we use an "@" symbol in our prompts and resolve them to local filepaths, we are using a notation that maps a file's contents into an LLM, though by using using a name for it as a pattern I have put some more formality into it. I use two agent-harnesses in this exercise - [pi](https://pi.dev/) and [Claude Code](https://claude.com/product/claude-code) - and each have different strategies for resolving a filepath led by an "@" in their context[^cc-@]. My approach is the same as that set by Claude Code - situate a "transformation" from a notation to its expanded form in the context before it is sent to the LLM. 
+It has prior art. For example, when we use an "@" symbol in our prompts and resolve them to local filepaths, we are using a notation that maps a file's contents into an LLM, though by using a name for it as a pattern I have put some more formality into it. I use two agent-harnesses in this exercise - [pi](https://pi.dev/) and [Claude Code](https://claude.com/product/claude-code) - and each have different strategies for resolving a filepath led by an "@" in their context[^cc-@]. My primary approach is the same as that set by Claude Code - situate a "transformation" from a notation to its expanded form in the context before it is sent to the LLM. 
 
 The difference to the @ example lies in that this is an extensible pattern that can be built in programming layers outside of the agent-harness itself. I've implemented it as a [skill](https://github.com/nicholasf/notations-in-prompts/tree/main/dataset/skill), [tool](https://github.com/nicholasf/notations-in-prompts/tree/main/dataset/tool), [MCP](https://github.com/nicholasf/notations-in-prompts/tree/main/dataset/mcp) and, in a way that is possibly unfair, [RAG](https://github.com/nicholasf/notations-in-prompts/tree/main/dataset/rag). You'd use this pattern to fit requirements similar to RAG but with requirements that would either want to access data that is closer to real-time or with better determinacy for referring to particular pieces of data. 
 
 To prove this, I've built an example implementation at [notations-in-prompts](https://github.com/nicholasf/notations-in-prompts) which uses data from weather stations in Australia (February, 2026) and the USA (February, 2019) available at the [National Centers for Environmental Information](https://www.ncei.noaa.gov/)[^cc-weather-attribution]. The [SUMMARY.md](https://github.com/nicholasf/notations-in-prompts/blob/main/SUMMARY.md) contains a high level overview of everything - the four notations I've used, the four different programming methods (skills, tools MCP, RAG), the datasets and the evals. All data has been converted into CSV form ([AU](https://github.com/nicholasf/notations-in-prompts/tree/main/data/au/raw), [USA](https://github.com/nicholasf/notations-in-prompts/tree/main/data/us)) and is loaded into an sqlite database. 
 
-One aspect of context engineering (or anything in applied AI) currently is that standards are currently emerging. Agent-harness creates differently structured contexts and have different ways of solving common problems - as we'll see particularly for skills. Then, each model has its own way of inferring meaning from the received context. So this brings about the importance of proving that something works, when building something between them, which is the other half of the effort behind this exercise. 
+One aspect of context engineering (or anything in applied AI) is that standards are currently emerging. Agent-harness creates differently structured contexts and have different ways of solving common problems - as we'll see particularly for skills. Then, each model has its own way of inferring meaning from the received context. So this brings about the importance of proving that something works, when building something between them, which is the other half of the effort behind this exercise. 
 
-An "eval" is a criteria for testing whether a piece of context engineering is working to its intended effect (my definition - there might be better ones). There are five in this project, which I go into below. All [evals](https://github.com/nicholasf/notations-in-prompts/blob/main/SUMMARY.md#the-evals) have been run against an [Ollama](https://ollama.com/) mounted [qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) in my home lab, where I get round 80 tokens per second an my RTX-4090, which took approximately 60 hours of processing time. 
+An "eval" is a criterion for testing whether a piece of context engineering is working to its intended effect (my definition - there might be better ones). There are five in this project, which I go into below. All [evals](https://github.com/nicholasf/notations-in-prompts/blob/main/SUMMARY.md#the-evals) have been run against an [Ollama](https://ollama.com/) mounted [qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) in my home lab, where I get around 80 tokens per second on my RTX-4090, which took approximately 60 hours of processing time. 
 
-Just follow [these steps](https://github.com/nicholasf/notations-in-prompts#test-your-own-model) If you want to prove that it works for your own model.
+Just follow [these steps](https://github.com/nicholasf/notations-in-prompts#test-your-own-model) if you want to prove that it works for your own model.
 
-For the evals, I have had Claude generate them in plain Python. They represent testing the notation across different sized contexts, beginning simply with a one-turn conversation and then, later, enlarging to 10, 25 and 50 turn based conversations. The evals represent different things to consider when understanding if the pattern is effective. Then I've done it for the different implementation types that can be used for notations - skills, tools, MCP - and, finally, constrasted it to running via RAG. So, for those permutations (eval to case to turn sizes for each implementation pattern), there were roughly 22k "runs" to build the results table you'll find at the bottom of this blog. The [AU and US datasets](https://github.com/nicholasf/notations-in-prompts/tree/main/results) each had 10.8k and 11.4k results which I recorded in [JSON Line](https://jsonlines.org/) files for later analysis using Claude Code Opus 5.5.
+For the evals, I have had Claude generate them in plain Python. They represent testing the notation across different sized contexts, beginning simply with a one-turn conversation and then, later, enlarging to 10, 25 and 50 turn based conversations. The evals represent different things to consider when understanding if the pattern is effective. Then I've done it for the different implementation types that can be used for notations - skills, tools, MCP - and, finally, contrasted it to running via RAG. So, for those permutations (eval to case to turn sizes for each implementation pattern), there were roughly 22k "runs" to build the results table you'll find at the bottom of this blog. The [AU and US datasets](https://github.com/nicholasf/notations-in-prompts/tree/main/results) each had 10.8k and 11.4k results which I recorded in [JSON Line](https://jsonlines.org/) files for later analysis using Claude Code Opus 5.5.
 
 The basic building block was an early implementation of notations I did in two of my skills - [topology-skill](https://github.com/nicholasf/topology-skill/blob/main/src/topology/resolve_notation.py) and [track-tasks-skill](https://github.com/nicholasf/track-tasks-skill/blob/main/scripts/notation.py). I developed them naively, then thought they were a useful pattern that I wanted to explore and then I built the example [implementation](https://github.com/nicholasf/notations-in-prompts) which had to become more rigorous to prove that the pattern actually worked.
 
-So, yes, on the peculiarity of context engineering, this project really has been about reasoning that a particular programming shape would work across a number of layers and then having to run an exhaustive number of tests to prove that an LLM will react as hoped. There is no label on the tin that I know of that guarantees that using a particular input pattern with an LLM will certainly give you what you want. You have to test it with something like evals.
+So, yes, on the peculiarity of context engineering, this project really has been about reasoning that a particular programming shape would work across a number of layers and then having to run an exhaustive number of tests to prove that an LLM will react as it should. There is no label on the tin that I know of that guarantees that using a particular input pattern with an LLM will certainly give you what you want. You have to test it with something like evals.
 
 Fundamentally, this problem is about the transmission and reception of meaning, which is interesting on a number of levels. Pragmatically, considering the different data processing sequences that each agent-harness uses for the skill, tools and MCP patterns has been key. 
 
 ## The General Pattern With An Example
 
-The pattern is to define a notation that can be picked up in a programming loop somewhere between the agent-harness and the LLM so it is converted into an expanded form. Somewhere because diffeent skills, tools and MCP have different sequences. I am going to explain everything using the skills based approach, as that is what the strongest implementation pattern to use, as we'll see later. 
+The pattern is to define a notation that can be picked up in a programming loop somewhere between the agent-harness and the LLM so it is converted into an expanded form. Somewhere because different skills, tools and MCP have different sequences. I am going to explain everything using the skills based approach, as that is what the strongest implementation pattern to use, as we'll see later. 
 
-The [example project defines four notations](https://github.com/nicholasf/notations-in-prompts/blob/main/SUMMARY.md#the-four-notations). I am using third here as a working example:
+The [example project defines four forms of notations](https://github.com/nicholasf/notations-in-prompts/blob/main/SUMMARY.md#the-four-notations). I am using the third here as a working example:
 
 | Notation | Parameters | Gives | Example |
 |---|---|---|---|
@@ -46,11 +46,11 @@ Where a notation fits a **notation-key:payload** pattern. The notation-key is wh
 
 I'm going to focus on the example notation of `ds:observations:first:8` using the Australian dataset, where tmin is a day's minimum temperature, in tenths of a degree Celsius (217 = 21.7 °C). This will mean we end up looking for the lowest temperature in the first eight rows of weather data recorded at Alice Springs Airport in February 2026.
 
-When the user supplies this in a conversation to an LLM, such as `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"` the rough process is
+When the user supplies this in a conversation to an LLM, such as `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"` the rough process is:
 
-1. a script that is part of the skill will notice the notation in the context, it will do this by noticing scanning the contents of the context, looking for the notation-key `ds:`
+1. a script that is part of the skill will notice the notation in the context, it will do this by parsing the contents of the context, looking for the notation-key `ds:`
 2. the script will then resolve the payload after the notation key, in this case it translates the notation to a command that runs an SQL query `SELECT * FROM "observations" ORDER BY rowid LIMIT 8`
-3. the script then ensures the expanded form is used by the LLM instead of the notation, the intention is for the LLM to process 
+3. the script then ensures the expanded form is used by the LLM instead of the notation, the intention is for the LLM to process this text:
 
 ```
 "Among the rows
@@ -163,7 +163,9 @@ Step 4 handles the resolution, after the user submits their prompt, into the exp
 
 As you can see, the expanded form also contains an `<instruction>` element, which I added during my testing to lift the correctness scores of the model's inference when interpreting the data (discussed soon below).  
 
-The programming space for this sort of logic, during an agent-harness' loop to produce the context, also means other limitations and general awarenesses that are specific to pi and Claude. I've considered
+The programming space for this sort of logic, during an agent-harness' loop to produce the context, also means other limitations and general awarenesses that are specific to pi and Claude. 
+
+I've considered:
 
 - Time limits - for example pi has a 5 second limit on an extension call
 - Failure never blocks the prompt - robust error handling internally so the skill layer doesn't fault the agent-harness
@@ -172,7 +174,7 @@ The programming space for this sort of logic, during an agent-harness' loop to p
 - Context discipline (prefix caching)
 - Only intended notations are processed - some sensible defaults for noticing the notation text
 
-These constraints aren't too problematic. It's no different from one system calling another in other scenarios, although the space feels snug when it's embedding programming logic within the agent-harness. It really depends on the kind of problem you a It is also the `first-count` case in my evals. re solving. And once you start seeing and exploring in this programming space the idea of context engineering becomes quite interesting - agent-harnesses can be written to face into particular limitations if necessary.
+These constraints aren't too problematic. It's no different from one system calling another in other programming scenarios, although the space feels snug when it's embedding programming logic within the agent-harness. It really depends on the kind of problem you are intending to solve with it. And once you start seeing and exploring in this programming space the idea of context engineering becomes quite interesting - agent-harnesses can be written to face into particular limitations if needed.
 
 ### Alternative Implementations - Tools within the Harness and MCP
 
@@ -270,7 +272,7 @@ Lastly, the results below have been built by running the same context, built to 
 
 ## Eval Results for the Australian Dataset
 
-These are the results for the the Australian dataset. Here are the [USA results](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/SUMMARY-us.md), with some slightly different numbers that I won't go into here.
+These are the results for the Australian dataset. Here are the [USA results](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/SUMMARY-us.md), with some slightly different numbers that I won't go into here.
 
 
 | | Single turn | Error cases | Sessions | Stale | Recall |
@@ -346,7 +348,7 @@ It's verbose but I think it's worthwhile listing how the cases apply to each eva
 
 RAG does not "resolve" the notation at all, in the sense that I have mentioned a resolver (thinking back to Step 4 in the text diagram above). It was included as a form of content injection for comparison but is a rougher instrument altogether in how to considers content for injection.
 
-What we are seeing in the final score on the Single turn eval is how often its previously built embeddings can be searched for similarity to the various cases and the notations that they carry. It just finds text that is similar to the whole message. After running the Single Turn eval, I elected not to run the Sessions, Stale and Recall tests because it was a foregone conclusion that it wouldn't score well in this sort of verifications. 
+What we are seeing in the final score on the Single turn eval is how often its previously built embeddings can be searched for similarity to the various cases and the notations that they carry. It just finds text that is similar to the whole message. After running the Single Turn eval, I elected not to run the Sessions, Stale and Recall tests because it was a foregone conclusion that it wouldn't score well in this sort of verification. 
 
 Additionally, the Error cases rely on a resolver layer rejecting a notation due to poor formatting, misnaming, etc., and putting that feedback into the context. RAG does not have a resolver component. Specifically, it does not have a way of noticing that a notation is in an erroneous state; it can only search for similarities on the erroneous state. Hence the hyphen.
 
@@ -368,9 +370,13 @@ What is to account for the skill being more reliable at helping the model return
 
 Firstly, let's go over what the tool and MCP implementations did actually do.
 
-### Repairing Notations that breached a validation rule or mispelt a table name
+### Repairing Notations that Breached a Validation Rule or Misspelt a Table Name
 
-The failures aren't particularly wrong: they didn't hallucinate. Qwen finds an error in the notation itself - whether it's a request for too many first rows (`ds:observations:first:{n}`) or a mispelt table name (`ds:observation(s)`) - and tries to fix it by issuing another query back to the tool/MCP layer. 
+The failures aren't particularly wrong, although there was one hallucination.
+
+For example, in the `sql-error` case running in MCP, the resolver returned a real error twice (`no such column: prcpp`) and the model instead said that a "transient resolver glitch" had occurred, corrected the SQL query using the correct column name (`prcp`) and continued.
+
+Otherwise, Qwen finds an error in the notation itself - whether it's a request for too many first rows (`ds:observations:first:{n}`) or a mispelt table name (`ds:observation(s)`) - and tries to fix it by issuing another query back to the tool/MCP layer. 
 
 An aspect of this that is amusing lies in that the `ds:observations:first:{n}` notation specifies a limit size of 20 for `n`. When the model encountered erroneous uses of it with an `n` of 50 using a tool/MCP solution it sometimes issued back another call carrying a `ds:sql` query working around the limitation.
 
@@ -390,13 +396,16 @@ The consistency of the difference is what stands out and it affirms an approach 
 
 In the case of the tool and MCP based approach, the model needs to decide each time on how to use the notation. For the skill, it has no choice, the expanded form is resolved independently of the model and is simply handed to it. Where the notation is resolved matters most - don't leave that to the LLM. The skill resolves it deterministically, in a program inside the harness, outside the judgement of the LLM, before the data crosses into an indeterminate processing layer. Tool and MCP leave it to the model to decide when to resolve the notation, and what to do when that fails.
 
-Another way of saying it is that ensure that the types of errors that you care about the most aren't the ones interpreted by an LLM.
+So, for this part, ensure that the types of errors that you care about the most aren't the ones interpreted by an LLM.
 
+This fits a thought I've had about using LLMs generally for some time as I've adopted them in my programming. 
+
+The context injection pattern itself is a useful alternative to RAG when wanting to have
 
 ### Footnotes
 
 [^cc-@]: For pi, the file path is referenced as a @path in the text of the context then passed to the LLM, which [decides whether to use a file read tool to open it](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/src/core/tools/path-utils.ts). For Claude Code, the harness finds the notation and [includes the file's contents in the context if it's an appropriate size](https://code.claude.com/docs/en/common-workflows#reference-files-and-directories), sending the full file contents to the model. 
-[^cc-weather-attribution]: the USA data is freely open. The Australian site says request ... etc.. I am contacting the Australian site currently and can remove the results here if they do not want their data uses. Provide URL.
+[^cc-weather-attribution]: The Australian observations are the Bureau of Meteorology's, obtained through NOAA's GHCN-Daily.
 [^cc-prefix-caching]: See https://developers.cloudflare.com/workers-ai/features/prompt-caching and https://docs.vllm.ai/en/stable/design/prefix_caching/
 [^cc-agent-harness-context-differences]: pi sends an OpenAI-style chat request with the system prompt as the first message (role `system`), whereas Claude Code sends an Anthropic Messages request with the system prompt in a separate top-level `system` field.
     - System prompt size: about 2.7k characters in pi, about 6.2k in Claude Code.
@@ -407,10 +416,6 @@ Another way of saying it is that ensure that the types of errors that you care a
 
     **The programming lifecycle calling to scripts in the skill (hooks) for the injection **
 
-    - Pu uses TypeScript "extensions" ([dataset.ts](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/harnesses/pi/dataset.ts)) that run in-process and register handlers on the `session_start` and `before_agent_start` hooks. The `before_agent_start` handler returns a message that pi appends to the conversation ([pi extensions](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md)). So that's the insertion point for pi.
+    - Pi uses TypeScript "extensions" ([dataset.ts](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/harnesses/pi/dataset.ts)) that run in-process and register handlers on the `session_start` and `before_agent_start` hooks. The `before_agent_start` handler returns a message that pi appends to the conversation ([pi extensions](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md)). So that's the insertion point for pi.
     - Claude Code uses shell commands configured in `settings.json` ([example](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/skill/harnesses/claude-code/settings.example.json)) on the `SessionStart` and `UserPromptSubmit` hooks; their output becomes "additional context" ([Claude Code hooks](https://code.claude.com/docs/en/hooks)) for the injection.
-[^cc-agent-harness-differences-content-landing]
-    **Where the added content lands**
-    - For pi the `<notation-key>` declaration and the `<notation>` blocks arrive as a separate user message after the user's prompt. The declaration is added on the first user prompt.
-    - Claude Code: the same content arrives as a system message after the user's message, labelled "SessionStart hook additional context:", with the date appended. The declaration comes from `SessionStart` and appears once per session.
 [^cc-xml-for-agents]: See https://www.anthropic.com/research/effective-context-engineering-for-ai-agents and https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices#structure-prompts-with-xml-tags
