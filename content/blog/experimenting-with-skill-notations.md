@@ -192,13 +192,15 @@ We'll soon see that the skill implementation is functionally better than these t
 
 ### RAG
 
-I have included [RAG](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/rag/README.md) (Retrieval Augmentation Generation) as a consideration point as it is probably the most widely known form of context injection. The notation pattern is markedly different from how RAG operates and I think this makes it interesting.
+I have included [RAG](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/rag/README.md) (Retrieval-Augmented Generation) as a consideration point as it is probably the most widely known form of context injection. The notation pattern is markedly different from how RAG operates and I think this makes it interesting.
 
-RAG operates by preparing a dataset about custom content that sits in a tokenized format ahead of time. At runtime, the entire prompt - "Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"` is passed to the RAG backend, where an embedding model runs a similarity search on the dataset. This is the first important difference between notations and RAG - the surface area of notations is restricted to the text space delimited by the notation-key and the surrounding text. For RAG each token in the prompt - the "Among, rows, lowest, value" tokens are also considered for their similarity, as much as the notation itself. RAG does not let you target particular areas of the prompt, it looks for similarities to the entire user message.
+RAG works by preparing a dataset ahead of time using an embedding model and storing the results in a vector store so, at runtime, when the user's prompt comes through, the system can use the same embedding model to convert the prompt into another embedding to search for similarities that would be suitable to inject. In my case I used [nomic embed text](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/dataset/rag/README.md#L64-L67) as the embedding model and, instead of a vector database, I simply used a [JSON index file]( https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/data/au/ghcn.rag-index.json).
 
-Similarly, for this to occur a corpus of text will need to have been previously converted into a tokenised dataset for an embedding model to compare to the incoming tokens from the user's prompt to look for similarity. So, notations can resolve particular sections of the user prompt with a near-realtime lookup of non-tokenized data that can be as dynamic as needed.
+So, the entire prompt - in this case "Among the rows ds:observations:first:8 shows, what is the lowest tmin value?" - is considered for similarity, not the particular segment of the prompt that we care about - "ds:observations:first:8". With the notation pattern in skill, tools or MCP, the surface area of the prompt considered is smaller and this is obviously more useful when wanting to reference data more precisely.
 
-With the above said, I am presenting a view of RAG that sticks to its orthodox implementations. There could be further specialisations of how to use RAG to solve a problem like notations but, generally, I think the the pattern is best solved by skills, tools or MCP, and they fit a problem shape that RAG isn't suited to.
+A second key difference is that the dataset that is injected by the notation patterns we've discussed doesn't rely on prior work residing in a datastore in a particular format. The resolution of the notation happens in near real-time and can use any data source - granted it is not doing a similarity search.
+
+So, both are forms of context injection but they bear significant difference. It obviously falls to picking the appropriate solution for the appropriate problem.
 
 ## Evals - Gates for Measuring Functional Quality of Interaction with LLMs
 
