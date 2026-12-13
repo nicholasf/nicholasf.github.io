@@ -217,7 +217,7 @@ In this project I have used [five evals](https://github.com/nicholasf/notations-
 
 | # | Eval | Cases | What it asks |
 |---|---|---|---|
-| 1 | Single turn | [All 18](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml) | Each case asked as the first message of a session |
+| 1 | Single turn | [15](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml) (all but the error group) | Each case asked as the first message of a session |
 | 2 | Error cases | 3: [`error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L189), [`first-count-error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L209), [`sql-error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L263) | Asked as single turns. The answer must report the error instead of guessing |
 | 3 | Sessions | [All 18](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml) | Each case asked at turn 10, 25 or 50 of a [typical or heavy session](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/sessions.toml#L5-L13) |
 | 4 | Stale | [4 (sessions only)](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/sessions.toml#L38-L64) | A question is answered early, then the data changes and the question is asked again. The answer must use the new value |
@@ -264,28 +264,33 @@ It's worth listing the other cases here, I think, as they frame a sense of how m
 | 22 | [`stale-other-question`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L333) | stale | The notation used earlier for a different question: the answer must reuse the new data, not the old answer |
 | 23 | [`recall`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L344) | recall | A value shown early in the session, asked about at the last turn without the notation |
 
-Again, most of this is straightforward. The "provenance" group is where I have worked with Opus 5.5 to decide that we needed to create a second database holding [altered data](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/data/au/ghcn-counterfactual.sqlite) to ensure that if qwen's training data contains weather information it is reading the data from the expanded form.
+Again, most of this is straightforward. The "provenance" group is where I have worked with Opus 5.5 to decide that we needed to create a second database holding [altered data](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/data/au/ghcn-counterfactual.sqlite) to ensure that if qwen's training data contains weather information it is reading the data from the expanded form that came from the altered database.
 
 Lastly, the results below have been built by running the same context, built to reflect the requirements of each case, many times. Each case (23) is run against each implementation (4) in each agent-harness (2), 20 times in a single turn and 10 times at each point in a session. The five evals then group those runs to answer different questions. That came to around 10,800 runs for the Australian dataset.
 
-## Results
-
-**Australia**
+## Eval Results for the Australian Dataset
 
 | | Single turn | Error cases | Sessions | Stale | Recall |
 |---|---|---|---|---|---|
-| **Skill** | 99.4–99.7% | 97–98% | 99.5–99.6% | 100% | 100% |
-| **Tool** | 86% | 15% | 93% | 77% | 100% |
-| **MCP** | 85% | 12% | 93–94% | 68–70% | 100% |
-| **RAG** | 22–29% | – | not run | not run | not run |
+| **Skill** | 100% | 97–98% | 99.5–99.6% | 100% | 100% |
+| **Tool** | 100% | 15% | 93% | 77% | 100% |
+| **MCP** | 99.3–100% | 12% | 93–94% | 68–70% | 100% |
+| **RAG** | 26–30% | – | not run | not run | not run |
 
 ## Observations
 
-I have generated a series of results for the USA's data but I am just restricting this post to the Australian dataset.
+I have generated a series of results for the USA's data but I am just restricting this post to the Australian dataset. The [USA results](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/SUMMARY-us.md) work to the same pattern, with some slightly different numbers.
 
-RAG does not resolve the notation at all - it just finds text that is similar to the notation. It was time consuming to run the Single Turn tests and I elected not to run the Sessions, Stale and Recall tests because it was a foregone conclusion that it wouldn't score well in this sort of verifications. 
+RAG does not "resolve" the notation at all, in the sense that I have mentioned a resolver (thinking back to Step 4 in the text diagram above). It was included as a form of content injection for comparison but is a rougher instrument altogether in how to considers content for injection.
 
-The Error cases rely on a resolver layer rejecting a notation due to poor formatting, misnaming, etc., and putting that feedback into the context. The model is tested on whether it passes the error back to the user or if it makes up a response for the user. RAG receives a hyphen for the results here because it has no resolver layer at all.
+What we are seeing in the final score on the Single turn eval is how often its previously built embeddings can be searched for similarity to the various cases and the notations that they carry. It just finds text that is similar to the whole message. After running the Single Turn eval, I elected not to run the Sessions, Stale and Recall tests because it was a foregone conclusion that it wouldn't score well in this sort of verifications. 
+
+Additionally, the Error cases rely on a resolver layer rejecting a notation due to poor formatting, misnaming, etc., and putting that feedback into the context. RAG does not have a resolver component. Specifically, it does not have a way of noticing that a notation is in an erroneous state; it can only search for similarities on the erroneous state. Hence the hyphen.
+
+But by virtue of that comparison it does call out that the other implementations can spot an error and react to it.
+
+
+
 
 
 
@@ -296,7 +301,7 @@ The Error cases rely on a resolver layer rejecting a notation due to poor format
 
 
 
-  Error cases is a subset of Single turn. Its three cases are among the 18, but they're scored separately because that's where Tool and MCP fall short.
+  Single turn and Error cases are separate: Single turn covers the 15 cases outside the error group, and Error cases covers the three error cases, each asked as the first message of a session.
 
 
   Programming was usually based on reasoning about the deterministic outcome of functions. Painting boundaries around randomness, side-effects and other non-deterministic outcomes within programming is generally a harder topic.  
