@@ -1,7 +1,7 @@
 +++
 date = '2026-11-08T18:52:04+11:00'
 draft = true
-title = 'Notations - a Verification of a Context Injection Pattern Using a Local LLM'
+title = 'Notations - a Verification of a Context Injection Pattern Using qwen3.8-27B'
 +++
 
 I've been experimenting with a form of context injection that sets **notations** into user prompts for later expansion and eventual inference in the receiving LLM. It's turned into a context engineering experiment over a few weekends. Like everyone, I've been building fundamentals for applying LLMs to problems in the last 18 months. This particular problem has been interesting as it's involved posing a programming approach against the stochasm of integrated models which, in turn, has opened up context engineering, agent harnesses, verification and helped me reinforce some opinions about using LLMs.
@@ -178,7 +178,7 @@ These constraints aren't too problematic. It's no different from one system call
 
 I have also implemented the dataset notation as a tool housed within pi, an MCP capability and using RAG. I've then tested all four implementations with testing data I am going to discuss. I'd like to quickly explain these three other implementations before we go through the testing data.
 
-For the [tool](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/tool/README.md) approach, it's an [sqlite-tool](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/tool/src/sqlite_tool/__main__.py) script configured within pi. At the timing of building this project it is not possible to house custom tools within the Claude Code agent-harness. There isn't a Claude Code equivalent to pi's [extension API](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md), although extensibility is possible (e.g. via MCP below). Tools are just capabilities that are configured within a harness that allow an agent to do things. You'll commonly find read, `grep`, `write`, `tools`, etc. in harnesses. By themselves LLMs cannot act in the world - they need to work through agents with tools.  
+For the [tool](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/tool/README.md) approach, it's an [sqlite-tool](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/tool/src/sqlite_tool/__main__.py) script configured within pi. At the time of building this project, Claude Code has no way to add a tool to the harness itself. There isn't a Claude Code equivalent to pi's [extension API](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md), although extensibility is possible (e.g. via MCP below). Tools are just capabilities that are configured within a harness that allow an agent to do things. You'll commonly find `read`, `grep`, `write`, `bash`, etc. in harnesses. By themselves LLMs cannot act in the world - they need to work through agents with tools.  
 
 The [MCP](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/mcp/README.md) implementation stands up an MCP server that can be configured in [pi](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/mcp/harnesses/pi/mcp.example.json) and in [Claude Code](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/mcp/harnesses/claude-code/mcp.example.json). This means that the agent-harness can use a specific transport, in this case `stdio`, to carry the MCP protocol to the [server](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/mcp/src/sqlite_mcp/server.py) which itself has a tool for [resolving notations with an SQL query](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/mcp/src/sqlite_mcp/sqlite_backend.py).
 
@@ -194,7 +194,7 @@ As it turns out, the skill implementation is functionally superior to these two 
 
 I have included [RAG](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/rag/README.md) (Retrieval-Augmented Generation) as a consideration point as it is probably the most widely known form of context injection. The notation pattern is markedly different from how RAG operates and I think this makes it interesting.
 
-RAG works by preparing a dataset ahead of time using an embedding model and storing the results in a vector store so, at runtime, when the user's prompt comes through, the system can use the same embedding model to convert the prompt into another embedding to search for similarities that would be suitable to inject. In my case I used [nomic embed text](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/dataset/rag/README.md#L64-L67) as the embedding model and, instead of a vector database, I simply used a [JSON index file]( https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/data/au/ghcn.rag-index.json).
+RAG works by preparing a dataset ahead of time using an embedding model and storing the results in a vector store so, at runtime, when the user's prompt comes through, the system can use the same embedding model to convert the prompt into another embedding to search for similarities that would be suitable to inject. In my case I used [`nomic-embed-text`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/dataset/rag/README.md#L64-L67) as the embedding model and, instead of a vector database, I simply used a [JSON index file](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/data/au/ghcn.rag-index.json).
 
 So, the entire prompt - in this case "Among the rows ds:observations:first:8 shows, what is the lowest tmin value?" - is considered for similarity, not the particular segment of the prompt that we care about - "ds:observations:first:8". With the notation pattern in skill, tools or MCP, the surface area of the prompt considered is smaller and this is obviously more useful when wanting to reference data more precisely.
 
@@ -280,7 +280,7 @@ These are the results for the the Australian dataset. Here are the [USA results]
 | **MCP** | 99.3–100% | 12% | 93–94% | 68–70% | 100% |
 | **RAG** | 26–30% | – | not run | not run | not run |
 
-At a glance, you can see that RAG does not score well and was not run for some evals. The other three implementations seem fairly close except, significantly, for Error cases, with the skill implementation scoring 98% but the Tool 15% and MCP 12%. There is some significant difference in the Stale eval also. 
+At a glance, you can see that RAG does not score well and was not run for some evals. The other three implementations seem fairly close except, significantly, for Error cases, with the skill implementation scoring 97–98% but the Tool 15% and MCP 12%. There is some significant difference in the Stale eval also. 
 
 It's verbose but I think it's worthwhile listing how the cases apply to each eval. I am going to discuss the Error cases in a bit more detail and its list of cases will appear below. 
 
@@ -370,9 +370,9 @@ Firstly, let's go over what the tool and MCP implementations did actually do.
 
 ### Repairing Notations that breached a validation rule or mispelt a table name
 
-The failures aren't particularly wrong: they didn't hallucinate. Qwen finds an error in the notation itself - whether it's a request for too many first rows (`ds:observations:{n}`) or a mispelt table name (`ds:observation(s)`) - and tries to fix it by issuing another query back to the tool/MCP layer. 
+The failures aren't particularly wrong: they didn't hallucinate. Qwen finds an error in the notation itself - whether it's a request for too many first rows (`ds:observations:first:{n}`) or a mispelt table name (`ds:observation(s)`) - and tries to fix it by issuing another query back to the tool/MCP layer. 
 
-An aspect of this that is amusing lies in that the `ds:observations:{n}` notation specifies a limit size of 20 for `n`. When the model encountered erroneous uses of it with an `n` of 50 using a tool/MCP solution it sometimes issued back another call carrying a `ds:sql` query working around the limitation.
+An aspect of this that is amusing lies in that the `ds:observations:first:{n}` notation specifies a limit size of 20 for `n`. When the model encountered erroneous uses of it with an `n` of 50 using a tool/MCP solution it sometimes issued back another call carrying a `ds:sql` query working around the limitation.
 
 ```
 ds:sql`SELECT MIN(tmin) AS lowest_tmin FROM (SELECT tmin FROM observations LIMIT 50)`
@@ -380,7 +380,7 @@ ds:sql`SELECT MIN(tmin) AS lowest_tmin FROM (SELECT tmin FROM observations LIMIT
 
 Amusing but problematic if there are particular reasons for having a limit of 20.
 
-The most significant part of the problem that tools/MCP encounters is that the model does not report the error condition back to the user. It simply proceeds. This applies to about two thirds of the failed answers. So the user receives an answer to a slightly different question than they asked. These are examples where the repair to the notation is not helpful, it's distortive and problematic.
+The most significant part of the problem that tools/MCP encounters is that the model does not report the error condition back to the user. It simply proceeds. This applies to most of the failed answers. So the user receives an answer to a slightly different question than they asked. These are examples where the repair to the notation is not helpful, it's distortive and problematic.
 
 This isn't a marginal difference. With the skill, the model reported the error condition 97–98% of the time, against 12–15% for tools and MCP: roughly seven times as often.
 
@@ -388,7 +388,7 @@ The consistency of the difference is what stands out and it affirms an approach 
 
 ## Conclusion
 
-In the case of the tool and MCP based approach, the model needs to decide each time on how to use the notation. For the skill, it has no choice, the expanded form is resolved independently of the model and is simply handed to it. Where the notation is resolved matters most - don't leave that to the LLM. The skill resolves it deterministically, in a program inside the harness, outside the judgement of the LLM, before the data crosses into an indeterminate processing layer. Tool and MCP leave resolving the notation to the model.
+In the case of the tool and MCP based approach, the model needs to decide each time on how to use the notation. For the skill, it has no choice, the expanded form is resolved independently of the model and is simply handed to it. Where the notation is resolved matters most - don't leave that to the LLM. The skill resolves it deterministically, in a program inside the harness, outside the judgement of the LLM, before the data crosses into an indeterminate processing layer. Tool and MCP leave it to the model to decide when to resolve the notation, and what to do when that fails.
 
 Another way of saying it is that ensure that the types of errors that you care about the most aren't the ones interpreted by an LLM.
 
