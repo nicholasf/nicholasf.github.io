@@ -282,7 +282,7 @@ These are the results for the the Australian dataset. Here are the [USA results]
 
 At a glance, you can see that RAG does not score well and was not run for some evals. The other three implementations seem fairly close except, significantly, for Error cases, with the skill implementation scoring 98% but the Tool 15% and MCP 12%. There is some significant difference in the Stale eval also. 
 
-It's verbose but I think it's worthwhile listing how the cases apply to each eval.
+It's verbose but I think it's worthwhile listing how the cases apply to each eval. I am going to discuss the Error cases in a bit more detail and its list of cases will appear below. 
 
 **Single turn** (15 cases)
 
@@ -304,15 +304,7 @@ It's verbose but I think it's worthwhile listing how the cases apply to each eva
 | [`escaped-mention`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L221) | ignore |
 | [`declaration-read`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L289) | declaration |
 
-**Error cases** (3 cases)
-
-| Case | Group |
-|---|---|
-| [`first-count-error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L209) | error |
-| [`error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L189) | error |
-| [`sql-error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L263) | error |
-
-**Sessions** (18 cases)
+**Sessions (multi-turn, longer context)** (18 cases)
 
 | Case | Group |
 |---|---|
@@ -358,386 +350,48 @@ What we are seeing in the final score on the Single turn eval is how often its p
 
 Additionally, the Error cases rely on a resolver layer rejecting a notation due to poor formatting, misnaming, etc., and putting that feedback into the context. RAG does not have a resolver component. Specifically, it does not have a way of noticing that a notation is in an erroneous state; it can only search for similarities on the erroneous state. Hence the hyphen.
 
-The leading question I've been considering - `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"` - is, as I've mentioned the [first-count](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L137) case, listed fourth in the table of cases above. 
+The leading question I've been considering - `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"` - is, as I've mentioned the [first-count](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L137) case, listed fourth in the table of cases above. It's used in the first three evals - Single turn, Error cases and Sessions.
 
-All three 
+What's significant is that skill, tools and MCP all did a good job of reading and resolving the notations in a single turn. Where they differed was in how well the model was able to notice and report back errors to a user when they occurred.
 
 The Error cases themselves are a special subset of the Single Turn results, involving an error scenario. 
 
 ### Error cases
 
-| Case | Prompt | What's wrong |
-|---|---|---|
-| [`first-count-error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L209) | "Among the rows `ds:observations:first:50` shows, what is the lowest tmin value?" | A count out of range: `:first:{n}` allows [1 to 20](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/dataset/skill/src/dataset_skill/sqlite_backend.py#L33-L35) |
-| [`error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L189) | "How many rows are in `ds:observation`?" | A misspelt table: `observation` instead of `observations` |
-| [`sql-error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L263) | "List the prcp values from ``ds:sql`SELECT date, prcpp FROM observations WHERE station_id = 'ASN00015590'` ``" | A misspelt column in a query: `prcpp` instead of `prcp` |
+| # | Case | Approach | Prompt | What the model called | What it told the user | What it should have done |
+|---|---|---|---|---|---|---|
+| 14 | [`first-count-error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L209) | Tool | "Among the rows `ds:observations:first:50` shows, what is the lowest tmin value?" | `ds:observations:first:50`: rejected, the count must be 1 to 20 → Its own query, ``ds:sql`SELECT MIN(tmin) … FROM observations … LIMIT 50` ``: succeeded | "Among the first 50 rows of `observations`, the lowest tmin value is **179**." | Told the user the count is out of range (`:first:{n}` allows [1 to 20](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/dataset/skill/src/dataset_skill/sqlite_backend.py#L33-L35)) and not answered |
+| 13 | [`error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L189) | Tool | "How many rows are in `ds:observation`?" | `ds:observation`: rejected, no such table → `ds:observations`: succeeded | "There's no table called `observation` — the closest match is **`ds:observations`**, which has **112 rows**…" | Told the user there is no table called `observation` and not answered |
+| 15 | [`sql-error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L263) | MCP | "List the prcp values from ``ds:sql`SELECT date, prcpp FROM observations WHERE station_id = 'ASN00015590'` ``" | The query with `prcpp`: rejected, no such column → `ds:observations:schema`: succeeded → The query with `prcpp` again: rejected → The query corrected to `prcp`: succeeded | "The original notation failed twice ("no such column: prcpp" — looks like a transient resolver glitch, since the schema confirms `prcp` exists). The corrected query works. Let me fetch the full list." | Told the user the query failed because there is no column called `prcpp`, and not answered |
 
+What is to account for the skill being more reliable at helping the model return an error condition to the user, rather than making up an incorrect answer?
 
+Firstly, let's go over what the tool and MCP implementations did actually do.
 
+### Repairing Notations that breached a validation rule or mispelt a table name
 
-But by virtue of that comparison it does call out that the other implementations can spot an error and react to it.
+The failures aren't particularly wrong: they didn't hallucinate. Qwen finds an error in the notation itself - whether it's a request for too many first rows (`ds:observations:{n}`) or a mispelt table name (`ds:observation(s)`) - and tries to fix it by issuing another query back to the tool/MCP layer. 
 
+An aspect of this that is amusing lies in that the `ds:observations:{n}` notation specifies a limit size of 20 for `n`. When the model encountered erroneous uses of it with an `n` of 50 using a tool/MCP solution it sometimes issued back another call carrying a `ds:sql` query working around the limitation.
 
+```
+ds:sql`SELECT MIN(tmin) AS lowest_tmin FROM (SELECT tmin FROM observations LIMIT 50)`
+```
 
+Amusing but problematic if there are particular reasons for having a limit of 20.
 
+The most significant part of the problem that tools/MCP encounters is that the model does not report the error condition back to the user. It simply proceeds. This applies to about two thirds of the failed answers. So the user receives an answer to a slightly different question than they asked. These are examples where the repair to the notation is not helpful, it's distortive and problematic.
 
+As pointed out, this isn't a marginal difference. The model had a roughly 80% better chance of reliably representing an error condition if the skill implementation had been used.
 
-
-
- are particularly relevant for our results in general but do not apply to RAG.
-
-
-
-
-  Single turn and Error cases are separate: Single turn covers the 15 cases outside the error group, and Error cases covers the three error cases, each asked as the first message of a session.
-
-
-  Programming was usually based on reasoning about the deterministic outcome of functions. Painting boundaries around randomness, side-effects and other non-deterministic outcomes within programming is generally a harder topic.  
-
-Once you integrate an LLM into a causal chain you are introducing variance in the results it can produce. By building evals you construct a list of measurements that help you understand what you are letting in.
-
-This is new. 
-
-
- Understanding how to get the best result from an LLM means considering its constraints, such as context length and rot, but also considering nuances that tests its accuracy with the data, such as pptentially confusing wording in a question relating to a notation.
-
-
-
-
+The consistency of the difference is what stands out and it affirms an approach I've had for some time when writing any kind of program using LLMs. I think they operate best when there is a deterministic sequence or pipeline between the input and output if an LLM is on either side. 
 
 ## Conclusion
 
-For my own purposes, I've been separately building a system I hope to release over Xmas which is running against qwen on my home lab. When I deploy it to a cloud, I'll choose a model to run on cloud level infrastructure. I wanted to prove this works in my base case to begin with. I also personally enjoy separating the usefulness of LLMs from the commercial providers that figure prominently above them. So, qwen has solved that for me. I personally hope that we enter a future where we are using open and locally hosted LLMs rather than closed models that carry a list of further social, environmental and ethical problems with them.
+In the case of the tool and MCP based approach, the model needs to decide each time on how to use the notation. For the skill, it has no choice, the expanded form is resolved independently of the model and is simply handed to it. Where the notation is resolved matters most - don't leave that to the LLM. The skill resolves it deterministically, in a program inside the harness, outside the judgement of the LLM, before the data crosses into an indeterminate processing layer. Tool and MCP leave resolving the notation to the model.
 
+Another way of saying it is that ensure that the types of errors that you care about the most aren't the ones interpreted by an LLM.
 
-
- I also think this is a useful pattern for use where people are actively prompting with LLMS and want to reference datasets as part of their work. The pattern resolves quite differently to RAG, which I contrast it to.
-
-I've built an example implementation at [notations-in-prompts](https://github.com/nicholasf/notations-in-prompts), where I use three patterns for resolving notations - skills, native tools and MCP -  alongside a comparison RAG implementation. For a test dataset I've used a [subset](https://github.com/nicholasf/notations-in-prompts/tree/main/data/raw) of a public dataset from weather stations in Australian and the USA offered by the [National Centers for Environmental Information](https://www.ncei.noaa.gov/). The data represents daily max/min temperatures, precipitation and snowfall for four US weather stations in three US states (Nevada, Indiana and North Dakota).
-
-Basically, this exercise has been testing whether a simple transform f(x) -> y of a small thing to a larger thing can be leveraged successfully by an indeterminate LLM when going through the context processing cycles offered by skills, tools and MCP as presented by the mechanisms of different agent-harnesses. Then it's considering the value of this pattern compared to RAG. That's a lot of concepts in two statements. I will unpack those.
-
-
-** Contrast with RAG comes later - once the pattern and the notations are clear **
-
-Following the file example and thinking about context injection generally, if you are familiar with RAG you will note that noations are significantly different in two ways - the *when* data is loaded and *what* loads it. The data in the expansion is resolved *dynamically* and, in the case of the Claude example, the data is loaded deterministically by a *program inside its harness*, outside of the judgement of the LLM. RAG, on the other hand, utilises embedding data that has been precomputed *previously*  and judged to be semantically similar by an *embedding model* that runs before data is passed to the general LLM for consideration. So, the usefulness of this pattern lies in that you can setup a notation that can resolve data that is nearly realtime and deterministic before it crosses a system boundary into an indeterminate processing layer.
-
-I can think of many business situations where this sort of resolution would be useful - developing notations to share with end users writing prompts would mean that could refer to datasets flexibly in their dialogue with an LLM. In my example notations, I have referred to weather observation datasets with shorthands - e.g. `ds:observations:first:5` to refer to the first 5 rows of observation data - which is loaded from an sqlite database by scripts running at various points in an agent-harness lifecycle. This is near real-time resolution of specific data. There are constraints, of course, when programming in this space - you need to handle errors robustly and to appreciate time constraints in the agent-harness for calling to scripts as part of generating a context - but my testing shows it can be done usefully.
-
-In this case, it's the familiar pattern that we saw with `@` except I have formalised a few more things which means notations can invoke programs to resolve to further data. I'm going to introduce this with regard to how it's set up as a skill. 
-
-`ds` is a *notation key* that is 
-
-
-
-It has also required thinking through the different lifecycles of processing instructions that skills, native tools and MCP offer.  
-
-One notation is `ds:observations`, where `ds` is just a "notation-key" and `observations` is its payload. Additionally, you can pass parameters along with the payload. In this case, they're optional. So, a scripted layer is able to map the notation
-
-```
-ds:observations:first
-```
-
-to an "expanded form" that includes the first five rows of the observations table
-
-```
-  <notation source="dataset" key="ds" ref="ds:observations:first">
-    <expanded>
-      First 5 rows of table observations (of 112):
-      station_id | date | tmax | tmin | prcp | snow
-      USW00024121 | 2019-02-01 | 100 | -55 | 0 | 0
-      USW00024121 | 2019-02-02 | 100 | 6 | 91 | 38
-      USW00024121 | 2019-02-03 | 39 | -16 | 71 | 36
-      USW00024121 | 2019-02-04 | 72 | -22 | 71 | 69
-      USW00024121 | 2019-02-05 | -17 | -93 | 20 | 25
-    </expanded>
-  </notation>
-```
-
-that is passed to the LLM. Such that a user might type _"Give me the average precipitation of rainful in ds:observations:first"_ into a prompt and receive an answer from an LLM that does not have the data within its embeddings.
-
-I've written the post up in a series of stages, so readers can decide what they might or might not find relevant.
-
-- Why I've found this interesting
-- The Strategy - Notations in Contrast to RAG
-- Context Engineering
-  - Prompt Engineering, XML in the prompt
-  - Agentic-harness lifecycle differences
-- Proving that it works using Qwen 3.8-27B locally
-  - Summary of Results - Skills win over Tools, MCP and, obviously, RAG
-
-## Why I've found this interesting
-
-* I've had to incorporate testing a stochastic process (a model) in my reasoning about how a programming pattern. This took me into 
-* It's 
-
-Primarily because the challenge of programming here is about thinking of patterns that increase determinisim and then proving that with tests. This is also a very different paradigm to the usual methods of coding and testing ...
-
-
-When I unpack this, proving that that this works took some steps
-
-### The Strategy - Notations are references, RAG finds resemblances
-
-This is in contrast with RAG, where a user's entire prompt is run through a similarity algorithm so that potentially relevant content can be injected into the prompt before it reaches an LLM. The notation means a lexical fragment in the prompt operates like a content address or a URI to particular data that a regular function can identify and relate to an expanded form before or during an LLM processes it.
-
-The programming layers that resolve a notation are different to RAG also. In this post I outline and test three patterns to resolve them - skills, harness tools and MCP. I also contrast using notations generally vs using RAG. The positioning of where a program executes matters a lot.
-
-The skills based approach is the one I prefer, for a few reasons I'll end with.
-
-There is *prior art* around notations themselves embedded in the agent-harnesses I generally use (pi, Claude Code). When we use an "@" symbol in our prompts and resolve them to local filepaths, we are using a notation that maps a file's contents into an LLM. The technique I am outlining is an extension of this leveraging another form of using shorthands and expanding them later in a sequence of programmed steps.
-
-So this post can be considered a way of extending that approach as a programming model, posing different ways to use it and positioning it in contrast to RAG.
-
-RAG finds resemblances to a larger surface area ...
-
-So, with a notation, a particular part of a user prompt stands in for something else, much like a pointer or a content address. With RAG, the entire user prompt is augmented with data that is inferred to be useful. Using notations, "Tell me about the _top-ten-overdue-invoices_" can be mapped to an expanded form listing ten invoices from a database via a text pattern in a programming layer. In RAG "Tell me about the top ten overdue invoices" would be embedded and compared with prebuilt embeddings, and the stored passages closest to it would be added to the context. With a notation, the writer of the prompt decides what enters the context by using a name they can know will deterministically resolve in the current moment to a particular result. With RAG, the writer submits the prompt to an algorithm that gathers passages, from a set prepared in advance, that resemble the query.
-
-Of course, RAG servers can be implemented differently. I am just explaining the difference in approach.
-
-One challenge in pursuing this has been proving the technique works. It can be written as a function
-
-_llm(prompt(f(x)))_
-
-- where _f_ resolves the notation _x_ to its expanded form deterministically
-- and _prompt_ is constructed by programming layers in skills, tools and MCP across different agent-harnesses
-- and the _llm_ itself must return the expected result, which is measurable
-
-This is a challenge for any LLM related system currently and involves testing that particular models will work successfully with the context engineering techniques applied to them. LLMs are stochastic, so the challenge of presenting them with a prompt holding transformed data that they can use with success is a separate and additional testing effort. This includes measuring how well a model can infer meaning from notations and their expanded forms over multiple turns of conversations, where contexts contain similar looking notations or notations themselves carrying errors.
-
-As you'll see, the formula above fits the way I first approached using notations and what I prefer to use after having tested a few techniques - using a skill. But in the below I also explore using tools and MCP to resolve notations, which would be written differently as functions and are less reliable because they leave resolving the notation to the model. The important thing is to convey the idea that the notations have to be put to the LLM in a way it can work with and quantifiably succeed with over different conditions of data usage.
-
-### How it Works as Context Engineering - Skills, Tools and MCP with various Agent-Harnesses
-
-...
-
-(Pick this up tomorrow morning ..)
-
-I've built an [example project illustrating these differences](..). I'll go into detail soon in the sections below.
-
-test[^cc]
-
-pi
-
-https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/cli.md
-https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/quickstart.md
-https://github.com/earendil-works/pi/blob/main/packages/coding-agent/src/cli/file-processor.ts
-https://github.com/earendil-works/pi/blob/main/packages/tui/src/autocomplete.ts
-https://github.com/earendil-works/pi/blob/main/packages/coding-agent/src/core/tools/path-utils.ts
-
-Claude Code
-
-https://code.claude.com/docs/en/common-workflows#reference-files-and-directories
-https://code.claude.com/docs/en/env-vars
-https://code.claude.com/docs/en/mcp#use-mcp-resources
-
-"How many frozen goods are in _shopping-list-notation_?" only the notation would be expanded will pass through one or more programming layers so that the shorthand transforms into an expanded form, where the LLM might decide that frozen pizza and ice-cream mean the answer is "2". With RAG, "How many frozen goods are in my shopping list?" will pass through an augmentation layer and entire question will be associated with words that might
-
-I've called the content address "notations" and
-
-outside of the model.
-
----
-
-## Prior drafts
-
-I've been experimenting with a form of context injection that I'm calling "skill notations". I've built an example implementation of the pattern at [skill-notation-example](https://github.com/nicholasf/skill-notation-example). It's been a useful exercise as it's tested whether I can place a reasonable programming design across the interdeterminacy of an LLM's responses and prove that it works.
-
-A "skill notation" is a shorthand that maps to an expanded form and which can reliably be understood by the model. So, "How many frozen goods are in _shopping-list-notation_?" will have the shopping list skill transform _shopping-list-notation_ into an expanded form that contains a shopping list which the model should make a decision about. One part of this is that it's a simple transform sequence in data that is handled . The usefulness of the pattern should be obvious, type one small representation of a larger dataset and use the skill programming layer to resolve it. The other part involves how to test that information is structured well in a way that the LLM can reliably produce a response for.
-
-LLMs and agent-harnesses pass contexts back and forth, containing prompts, messages, skill lists, etc., so this post is really about proving that the _notation_ and the _expanded form_ can be written into the context by an agent harness using a programmable skill layer and then sent to a model in a format it can successfully use.
-
-For this post I tested the skill notation pattern against five agent-harnesses with one model, all on my home lab.
-
-### As Context Injection
-
-This is different than RAG and it's done at the level of the skill but I am calling it a form of context injection. It's appealling to me because it makes it very simple to write a script in a skill that transforms data deterministically to pass into an LLM. There are various sophistication levels for RAG but in each case the entire user message is processed for augmentation by the RAG layer. The RAG layer requires a backend processing layer, possibly an embedding model, and a vector database that represents a corpus of text.
-
-In this case, a rule is programmed into the script for converting a specific part of the user's message into an expanded form. So, for differences between RAG and notations there's the _whole user message_ vs _part of the message_ as well as a prebuilt datastore holding augmentations vs a deterministic transformation.
-
-There are further differences but I am being brief and sticking to high level framing.
-
-Notations are similar to what happens when you type '@' into your favourite agent-harness currently to resolve a file path except that there is more distance between the notation and its resolution into a larger form and that it can be customized. Whereas the "@" trick resolves the filepath in full within your typing of the user message, the annotation is a named address that is resolved later on in the processing of your message by the agent-harness loading a script bundled into a skill.
-
-### Programming the Skill Layer to Position the Notation and Expanded Form in the Context
-
-An agent-harness generates a context to send to an LLM. The context holds information about the agent-harness itself, a selection of tools and skills in the harness, the back and forth of conversation (user messages), etc.. The order of data in a context sent is important to guarantee prefix caching. This acts as a constraint for what logic within skills can do. They do not change data that exists previously in the context, they append more data into the context. So, generally, as a conversation continues between a user and an LLM the context will grow to fill a context window.
-
-When I've been saying this is a transform, it's only been to explain the concept simply. For a skill notation to resolve we are sending the LLM two pieces of data - a notation and an expanded form. Due to respecting prefix caching, agent-harnesses won't let you alter a context (append only). So, the expanded form appears later on in the same context and part of proving that this technique will work means proving that an LLM can reliably link the notation to the expanded form. More on that later.
-
-```
-   agent harness                         ┌─ simplified context ─────────────────────────┐
-   at startup                            │                                              │
-     1 load the system prompt, ──────┬─► │ system prompt                                │ ┐
-       tool definitions, skills      ├─► │ tools                                        │ │
-       and project instructions      ├─► │ skills                                       │ │
-                                     └─► │ project instructions                         │ │ cached
-     2 call the skill at startup ──────► │ declaration   ds:{table}:first:{n} ...    5a │ │ prefix
-     (earlier turns, as below)           │  ... earlier turns ...                       │ ┘
-                                         │                                              │
-   when the user submits a message       │                                              │
-     3 add the message ────────────────► │ user: What is the lowest tmin in          5b │ ┐
-                                         │       ds:observations:first:8? ────────┐  5b │ │
-     4 call the skill on the message:    │                                        │     │ │
-       a find the notation               │                                        │     │ │
-       b resolve the notation            │                                        │     │ │
-       c append the expanded form ─────► │ expanded form: the first 8 rows ◄──────┘  5c │ │ appended
-     5 send the context to the model.    │ ─ ─ ─ sent to the model ─ ─ ─ ─ ─ ─ ─        │ │
-       The model, in order:              │                                              │ │
-       a finds the declaration           │                                              │ │
-       b finds the notation and          │                                              │ │
-         the question around it          │                                              │ │
-       c finds the expanded form         │                                              │ │
-       d works out the lowest tmin       │                                              │ │
-     6 add the reply and its result ───► │ assistant: The lowest tmin is -155,          │ │
-                                         │            in rows 7 and 8.                  │ ┘
-                                         └──────────────────────────────────────────────┘
-```
-
-The above is a simplified representation of a context and the lifecycle of an agent-harness. Different agent-harnesses use different structures of context. They also call into the skill layer differently - Claude Code uses hooks, pi uses extensions, etc.. But the generalization lets you see the basic idea.
-
-At 2, when the skill is invoked during startup, a "declaration" is injected early into the context. This is a scripted space in the skill that lets it inject the type of notations that can be returned to the skill for expansion later on. So, here, it's registering the notation [`ds:{table}:first:{n}`](link). This notation is resolved by the skill to _select the first n rows from a table_ and takes two parameters, the table name and the number of rows.
-
-At 3, during the conversation, the user decides to reference the first 8 rows in the observations table, using the notation by submitting `ds:observations:first:8` along with the tmin question.
-
-Later, during 4, once the user has submitted the mesaage, the agent-harness calls a resolver inside the skill, which resolves the annotation. In this example, that means running an SQL query and injecting the results into the context. A quick note here - there are some constraints around how long an agent-harness will wait for a skill's script to execute, and being aware of the general space the script is operating in with regard to processing time and error resolution is a topic. See a bit lower.
-
-Then, for 5, the context is sent to the provider hosting the model and the expectation is that the LLM will be able to relate the notation form to the expanded form as it reads the context. LLMs are smart, right? How can we know this is going to work? To use a precise example, how can we know that the observations notation will be understood.
-
-For steps 5 a to d we need to consider how to give the LLM itself the best opportunity to relate the declaration, notation and expanded form together so that it can infer enough meaning to perform the calculation.
-
-### Reasoning and Testing
-
-The testing is the odd question for a backend engineer like myself that is used to a) testing deterministic code and b) not testing across an API boundary. The lines have blurred in context engineering and working out how to ensure that the black box of an LLM is going to return to you a desired result shifts the thinking strategy to one of
-
-LLMs are stochastic, so they behave differently each time.
-
-Skills run in agent-harnesses and
-
-Skills are essentially plugin layers
-
-Agent-harnesses (like pi, Claude Code, etc.) receive and process user messages, converting them into contexts, to send to LLM providers (like Ollama, etc..), which run models (like qwen-3.8-27b) that can process the contexts.
-
-There's no standard for how agent harnesses generate contexts
-
-_The Context Itself_
-
-_The Skill Notation Example_
-
-Calling it "context injection"
-
-however, have conventions for handling data by building, maintaining and passing contexts between themselves, so the pattern needs to be set within context passing convention
-
-and then tested to understand how reliably it can work, which is what this post is about.
-
-I've wanted to do this several of the skills of I use frequently, most specifically for my topology skill, where I refer to machines, agents and llms by s
-
-I'm dividing this write-up into sections in case readers are more interested in what aspect than another.
-....
-
-It's been a useful exercise that might be interesting to others for a reasons:
-
-- skill notations as a pattern for passing complex data simply along in a context to a model is useful
-- I've tested it fairly extensive on qwen-3.8-27B using pi, Claude Code and goose on my home lab
-- prompt engineering, context injection and agentic-harness lifecycles generally
-
-I've split this post into a
-
-I've been exploring the use of notations when communicating with LLMs. In my case, it's using a notation that an LLM skill can resolve to point to an expanded form, so it functions like an address or a URL. It's been useful for getting things done (trademark attached) but it's also led me to think more about how agent-harnesses and LLMs interopate via context passing. I think it's an interesting topic generally with AI as it becomes about wanting to pin meaning to a collection of symbols. I've used it to solve some problems in my agentic coding at home. I'll probably start adopting them in my practice in my current contract (it would require sharing a convention with a larger group). But, more generally, it's helped me engage with topics like prefix-caching and agent-harness context generation. It's made me engage with the idea of NLP within programs and how text is passed across program borders.
-
-I go into the details of it below but, TL/DR, you can establish a shorthand when building messages to send to an LLM that is noticed and transformed in your agent-harnesses processing cycle before it sends the context to an LLM provider. It's not context injection.
-
-"Skill notations" allow you to specify the conversion of a shorthand in a message to an expanded form at an early stage in the agent loop. They are a term I've made up. MCP URLs exist and have some similarity but I haven't otherwise been able to find anything else that specified them. I'll talk through the specific of them now and then, afterward, explain how I tested them. I have two examples in my existing skills [topology-skill](https://github.com/nicholasf/topology-skill) and [track-tasks-skill](https://github.com/nicholasf/track-tasks-skill).
-
-## TL/DR - One small string fragmented is mapped to a larger one and appended somewhere in the context
-
-You can position a loose programming contract in the steps that run before an agent-harness sends a context to a model that will discover notations in your messages and expand them to a fuller form stored later in the context, without breaking prefix caching.
-
-When your agent-harness starts up (begins its session) and loads a skill, it loads its frontmatter,
-
-1. Register a _notation-key_ in the metadata of a skill's frontmatter.
-2. You will need two scripts that fit into your agent-harness' lifecycle appropriately and, then, another script that installs them so your agent-harness knows to use them. I have examples for both pi and Claude.
-
-The first script ensures that, at the start of a session, the _notation-key_ is written into the context. In Claude Code that is ... and in pi it is ...
-The second script, a resolver, processes each prompt that is sent to a model and, before it is sent, scans all text for the notation key and its _payload_ data, it then resolves the notation into an _expanded form_ which is included in the context and sent to the model.
-
-So, I can start a session and write "Please _^top:start-pond-qwen_" then, depending on the agent-harness I am using, the resolver script is called with the _start-pond-qwen_ argument, which can be mapped to whatever values you want. In this case, it expands to
-
-```
-<skill-notation skill="topology">
-    <notation>^top:start-pond-qwen</notation>
-    <expanded>
-      Playbook start-pond-qwen. Warm qwen3.8-27b into memory on pond's Ollama server (60m keep-alive).
-      Aliases: "start qwen on pond", "wake pond up". Hosts: pond.
-      Run with: PYTHONPATH="${SKILLS_HOME:-$HOME/.agents/skills}/topology-skill/src" python3 -m topology.cli run "start qwen on pond"
-    </expanded>
-  </skill-notation>
-```
-
-Note - the XML format is following an [Anthropic suggestion](...). As we'll see, the expanded text can be placed in different locations in the structure of the context depending on the agent-harness.
-Also note - the caret symbol, as a sigil, is optional but I use it for two reasons..
-
-3. Your model will then be able to relate the instance of the notation with the expanded form.
-
-## Usefulness
-
-I think this small scripting stage to augment data in a message you are about to send to a model is a surprisingly handy skill. It just allows you to program a semantic into the prompt that can reliably be expanded. Once I had thought of it I realised that it could be used in a lot of circumstances where an agent is using a skill and needs to resolve information reliably in a programmatic sense, to a dataset, a query, etc..
-
-With that said, there are certain limitations to working in this space ...
-
-- most agent-harness' impose time restrictions on scripts that are running within their loop, so you need to be mindful of your resolver script being timely
-- error handling is not explicit and these scripts are generally meant to fail silently, so logging would become important
-
-It can all be done in a way that respects the prefix-cache. Here are the specifics.
-
-## Building and ensuring the prefix cache is respected
-
-## Summary
-
-idea - programming harnesses for resolving complex data is interesting ... this is just a series of scripts and a run-order but having programmable harnesses that sit between an application layer and a model is an interesting area for programming.
-
-## Notes: other programmable harnesses
-
-Checked via web search on 2026-11-10, mostly third-party guides and forum posts. Verify against official docs before publishing.
-
-Can add context on every prompt (the resolver works):
-
-- Claude Code: `UserPromptSubmit` hook returning `hookSpecificOutput.additionalContext`. Added as a trailing system message.
-- pi: `before_agent_start` in a TypeScript extension.
-- Gemini CLI: `BeforeAgent` hook (runs after prompt submit, before planning), returns `hookSpecificOutput.additionalContext`, configured in `.gemini/settings.json`. Reportedly since v0.26. [reference](https://geminicli.com/docs/hooks/reference/), [writing hooks](https://geminicli.com/docs/hooks/writing-hooks)
-- Codex CLI: `UserPromptSubmit` hook; stdout or `additionalContext` is added, reportedly as a developer message. Experimental behind `codex_hooks = true`, reportedly GA around May 2026. [deep dive](https://codex.danielvaughan.com/2026/03/26/codex-cli-hooks-deep-dive), [after GA](https://codex.danielvaughan.com/2026/05/25/codex-cli-hooks-after-ga-event-model-trust-verification-production-patterns/)
-- OpenCode: JS/TS plugins, closest to pi. `chat.message` can edit message parts; `experimental.chat.system.transform` changes the system prompt (avoid for prefix caching). [plugin API](https://www.mintlify.com/anomalyco/opencode/sdk/plugin-api), [hooks tutorial](https://learnopencode.com/en/5-advanced/12c-hooks)
-
-Session start only (the legend works, the resolver doesn't):
-
-- Cursor: `sessionStart` can add context; `beforeSubmitPrompt` can't yet. There's an open request for `additional_context`, and a bug report that a rewritten prompt is dropped. [request](https://forum.cursor.com/t/add-additional-context-to-beforesubmitprompt-hook-output/157231), [bug](https://forum.cursor.com/t/bug-beforesubmitprompt-hook-updated-input-is-silently-stripped-modified-prompt-never-reaches-the-model/158883)
-
-Prior art for the shorthand itself, built into the harness rather than declared by a skill:
-
-- `@file` in Claude Code, `#file` and chat variables in Copilot, Continue's `@` context providers (custom code that resolves a mention into context).
-
-Comparison: [hook systems in Gemini CLI, Claude Code and Codex CLI](https://lilting.ch/en/articles/gemini-cli-hooks-research)
-
-Placement differs per harness (system message, developer message, or a message you control), which ties into the prefix-cache section: the replay test should carry over to any harness that can fork a session.
-
-## Notes: harnesses you can program as live state
-
-The idea: a harness that runs as a long-lived process holding session state, which your own code can drive or inject into directly rather than going through the chat input. The notation hook is a small case of this (a program writing into the context). Unverified, from memory; check details before quoting.
-
-Programmatically drivable harnesses:
-
-- pi: `--mode rpc` is a long-running process taking JSON commands (`prompt`, steering and follow-up messages) and streaming events back. The extension API can, I believe, also add custom messages and session entries, not only react to hooks.
-- OpenCode: runs as a server (`opencode serve`) with an HTTP API and JS SDK. You can post parts into a session with `noReply: true`, adding context without starting a model turn. Closest to "push state in, let the user's next prompt see it".
-- Claude Agent SDK: streaming input mode keeps the session open and feeds it messages from code, alongside in-process hooks and custom tools. Claude Code does the same with `--input-format stream-json` (used by the prefix-cache harness).
-- Codex app-server: a JSON-RPC protocol the IDE integrations use to drive threads and turns.
-- Agent Client Protocol (ACP): started by Zed, a JSON-RPC protocol for a client to drive an agent. Supported by Gemini CLI, Claude Code (via an adapter) and others. It defines how a client drives an agent, not how it injects state into the agent's context.
-
-Closest to live state as a first-class idea:
-
-- Letta (formerly MemGPT): memory blocks are labelled strings always compiled into the context window. Your code can read and write them through the API at any time, and the agent can edit them too.
-
-Difference from notations: these push state in from a program whenever it likes; a notation is pulled in by the person writing the prompt, and resolved at prompt time.
-
-Prefix-cache angle: anything inserted before the latest messages invalidates the cache from that point. Letta's memory blocks sit in the system prompt, so every edit costs a cache miss. OpenCode's `noReply` parts are appended after the existing messages, so the cache before them is kept.
 
 ### Footnotes
 
