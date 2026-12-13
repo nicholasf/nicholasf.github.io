@@ -209,7 +209,9 @@ So, when my evidence below says that RAG only worked to successfully answer ques
 
 Evals are a method of verifying that our leading question actually ends up being functionally effective for the LLM's inference. 
 
-They are synonymous with "gate" - an "is this in or out?" metric for judging whether a particular usage of an LLM passes or fails. 
+They are synonymous with "gate" - an "is this in or out?" metric for judging whether a particular usage of an LLM passes or fails.
+
+Verification is a particular area of working with LLMs that is relevant currently. Again, to a point I began with, we have been working to prove that a particular pattern is effective with the transmission of meaning across systems. Involving LLMs in a system adds a new dimension that requires verification. A stochastic black box, more or less, has been placed in the reasoning chain and needs boundaries around it that can prove certain things about its behaviour.
 
 In this project I have used [five evals](https://github.com/nicholasf/notations-in-prompts/blob/main/SUMMARY.md#the-evals) to evaluate the pattern effectiveness with the Australian and North American weather datasets.
 
@@ -223,20 +225,13 @@ In this project I have used [five evals](https://github.com/nicholasf/notations-
 
 I will explain more about "cases" in a moment and will relate them to sampling to delve into some of the details soon. 
 
-At a high level, I've been concerned to measure the effectiveness of the notation pattern across these 5 criteria, which I think are self explanatory given their descriptions. 
+I think that the criteria are self explanatory by their descriptions. 
 
 Anyone who's typed *"/compact"* into a Claude session has an understanding that as a context lengthens over turns, the effectiveness of working with it degrades. In terms of judging how well an LLM uses an expanded form over a long session, as data changes, evals such as `Stale` and `Recall` have mattered.
 
-Noticeably, I have not measured anything by their token count, although I could have easily. This is an advantage of using a local model and, yes, indicates an opinion about how useful for understanding anything a token count is.
+Noticeably, I have not measured anything by their token count, although I could have easily. This is an advantage of using a local model and, yes, indicates an opinion about how useful for understanding anything a token count is. I am particularly interested in the setup I have followed - using open models that can be run locally. 
 
-So, I've applied these five gates to measure overall how well this pattern performs. I've implemented the pattern four ways - using harness hosted tools, an MCP server hosting notation functionality and RAG. 
-
-
-
-
-The "Error cases" gate has been particularly interesting. We'll soon see that this is where the skill based pattern shines over other forms of building notations. For some early numbers, on the Australian dataset, the skill scores 98%, the harness tool 15% and the MCP tool approach 12%. So, creating situations where a notation deliberately conveys an error scenario has brought about the biggest differentiator in what is the most effective approach.
-
-
+The "Error cases" gate has been particularly interesting. We'll soon see that this is where the skill based pattern shines over other forms of building notations. Creating "cases" where a notation deliberately conveys an error scenario has brought about the biggest differentiator in what is the most effective approach.
 
 The cases that are mentioned are particular examples of exercising the pattern. The question I've been running with throughout this post `"Among the rows ds:observations:first:8 ..."` is - surprise - a case itself I've called [`first-count`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L137). I'll be discussing this case alongside [`first-count-error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L209) to draw conclusions about the notation pattern.
 
@@ -277,9 +272,6 @@ This is new.
 
  Understanding how to get the best result from an LLM means considering its constraints, such as context length and rot, but also considering nuances that tests its accuracy with the data, such as pptentially confusing wording in a question relating to a notation.
 
-
-
-## Contrast with RAG
 
 ## Results
 
