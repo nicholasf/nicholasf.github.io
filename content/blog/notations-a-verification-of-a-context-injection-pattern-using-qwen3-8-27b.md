@@ -4,7 +4,7 @@ draft = false
 title = 'Notations - a Verification of a Context Injection Pattern Using qwen3.8-27B'
 +++
 
-I've been experimenting with a form of context injection that sets **notations** into user prompts for later expansion and eventual inference in the receiving LLM. It's turned into a context engineering experiment over a few weekends. Like everyone, I've been building fundamentals for applying LLMs to problems in the last 18 months. This particular problem has been interesting as it's involved posing a programming approach against the stochasm of integrated models which, in turn, has opened up context engineering, agent harnesses, verification and helped me reinforce some opinions about using LLMs.
+I've been experimenting with a form of context injection that sets **notations** into user prompts for later expansion and eventual inference in the receiving LLM. It's turned into a context engineering experiment over a few weekends. Like everyone, I've been building fundamentals for applying LLMs to problems in the last 18 months. This particular problem has been interesting as it's involved posing a programming approach against the stochasm of integrated models which, in turn, has opened up context engineering, agent-harnesses, verification and helped me reinforce some opinions about using LLMs.
 
 First, for a definition, by "context injection" I mean an intermediary program adding content to the context, the document passed between a user and an LLM, so that the LLM can infer things from it. This is not the same thing as [prompt injection](https://en.wikipedia.org/wiki/Prompt_injection), although one can be used to perform the other. RAG is a clear example: an AI layer between the user and the LLM finds content in a prepared datastore that is similar to the whole prompt, and adds it to the context. 
 
@@ -78,7 +78,7 @@ The functionality relies on substituting a notation with an expanded form. So, i
 
 The context is loaded and built by the agent-harness (pi, Claude Code) at startup. The user enters a message into the agent-harness' CLI, which then places the message into part of the context and sends it to the provider hosting the LLM. The LLM processes the message, builds its response, and sends it back to the agent-harness. Finally the agent-harness receives the context and organises it for the user to review the LLM's response. And this goes back and forward across a series of "turns" (conversational passes).
 
-The context document is append-only and is structured differently between harness-agents. This is because the makers of agent-harness utilise *prefix-caching*[^cc-prefix-caching] for optimal performance from LLMs. In my blog-speak, the operation is actually an appending of the expanded form after the notation into the context. 
+The context document is append-only and is structured differently between agent-harnesses. This is because the makers of agent-harness utilise *prefix-caching*[^cc-prefix-caching] for optimal performance from LLMs. In my blog-speak, the operation is actually an appending of the expanded form after the notation into the context. 
 
 A programming step needs to intercede in this rotation of the document for the operation to work. Somewhere in these steps the `ds:observations:first:8` block of text needs to be noticed and resolved to the first eight rows of the observations table. 
 
@@ -89,7 +89,7 @@ Agent-harnesses allow for [skills to invoke programs housed within them](https:/
 
 
 ```
-   agent harness                         ┌─ simplified context ───────────────────────────────────────────────┐
+   agent-harness                         ┌─ simplified context ───────────────────────────────────────────────┐
    at startup                            │                                                                    │
      1 load the system prompt, ──────┬─► │ system prompt                                                      │ ┐
        tool definitions, skills      ├─► │ tools                                                              │ │
