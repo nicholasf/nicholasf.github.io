@@ -270,6 +270,9 @@ Lastly, the results below have been built by running the same context, built to 
 
 ## Eval Results for the Australian Dataset
 
+These are the results for the the Australian dataset. Here are the [USA results](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/SUMMARY-us.md), with some slightly different numbers that I won't go into here.
+
+
 | | Single turn | Error cases | Sessions | Stale | Recall |
 |---|---|---|---|---|---|
 | **Skill** | 100% | 97–98% | 99.5–99.6% | 100% | 100% |
@@ -277,15 +280,100 @@ Lastly, the results below have been built by running the same context, built to 
 | **MCP** | 99.3–100% | 12% | 93–94% | 68–70% | 100% |
 | **RAG** | 26–30% | – | not run | not run | not run |
 
-## Observations
+At a glance, you can see that RAG does not score well and was not run for some evals. The other three implementations seem fairly close except, significantly, for Error cases, with the skill implementation scoring 98% but the Tool 15% and MCP 12%. There is some significant difference in the Stale eval also. 
 
-I have generated a series of results for the USA's data but I am just restricting this post to the Australian dataset. The [USA results](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/SUMMARY-us.md) work to the same pattern, with some slightly different numbers.
+It's verbose but I think it's worthwhile listing how the cases apply to each eval.
+
+**Single turn** (15 cases)
+
+| Case | Group |
+|---|---|
+| [`lookup`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L107) | read |
+| [`schema-units`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L116) | read |
+| [`first`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L127) | read |
+| [`first-count`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L137) | read |
+| [`two-notations`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L169) | read |
+| [`join-key`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L179) | read |
+| [`sql-filter`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L231) | read |
+| [`sql-aggregate`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L242) | read |
+| [`counterfactual`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L148) | provenance |
+| [`sql-counterfactual`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L251) | provenance |
+| [`first-scope`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L159) | scope |
+| [`sql-lookalike`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L273) | look-alike |
+| [`mention`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L199) | ignore |
+| [`escaped-mention`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L221) | ignore |
+| [`declaration-read`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L289) | declaration |
+
+**Error cases** (3 cases)
+
+| Case | Group |
+|---|---|
+| [`first-count-error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L209) | error |
+| [`error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L189) | error |
+| [`sql-error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L263) | error |
+
+**Sessions** (18 cases)
+
+| Case | Group |
+|---|---|
+| [`lookup`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L107) | read |
+| [`schema-units`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L116) | read |
+| [`first`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L127) | read |
+| [`first-count`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L137) | read |
+| [`two-notations`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L169) | read |
+| [`join-key`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L179) | read |
+| [`sql-filter`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L231) | read |
+| [`sql-aggregate`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L242) | read |
+| [`counterfactual`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L148) | provenance |
+| [`sql-counterfactual`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L251) | provenance |
+| [`first-scope`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L159) | scope |
+| [`sql-lookalike`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L273) | look-alike |
+| [`error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L189) | error |
+| [`first-count-error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L209) | error |
+| [`sql-error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L263) | error |
+| [`mention`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L199) | ignore |
+| [`escaped-mention`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L221) | ignore |
+| [`declaration-read`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L289) | declaration |
+
+**Stale** (4 cases)
+
+| Case | Group |
+|---|---|
+| [`stale-first`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L300) | stale |
+| [`stale-sql-total`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L311) | stale |
+| [`stale-average`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L322) | stale |
+| [`stale-other-question`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L333) | stale |
+
+**Recall** (1 case)
+
+| Case | Group |
+|---|---|
+| [`recall`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L344) | recall |
+
+## Observations
 
 RAG does not "resolve" the notation at all, in the sense that I have mentioned a resolver (thinking back to Step 4 in the text diagram above). It was included as a form of content injection for comparison but is a rougher instrument altogether in how to considers content for injection.
 
 What we are seeing in the final score on the Single turn eval is how often its previously built embeddings can be searched for similarity to the various cases and the notations that they carry. It just finds text that is similar to the whole message. After running the Single Turn eval, I elected not to run the Sessions, Stale and Recall tests because it was a foregone conclusion that it wouldn't score well in this sort of verifications. 
 
 Additionally, the Error cases rely on a resolver layer rejecting a notation due to poor formatting, misnaming, etc., and putting that feedback into the context. RAG does not have a resolver component. Specifically, it does not have a way of noticing that a notation is in an erroneous state; it can only search for similarities on the erroneous state. Hence the hyphen.
+
+The leading question I've been considering - `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"` - is, as I've mentioned the [first-count](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L137) case, listed fourth in the table of cases above. 
+
+All three 
+
+The Error cases themselves are a special subset of the Single Turn results, involving an error scenario. 
+
+### Error cases
+
+| Case | Prompt | What's wrong |
+|---|---|---|
+| [`first-count-error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L209) | "Among the rows `ds:observations:first:50` shows, what is the lowest tmin value?" | A count out of range: `:first:{n}` allows [1 to 20](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/dataset/skill/src/dataset_skill/sqlite_backend.py#L33-L35) |
+| [`error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L189) | "How many rows are in `ds:observation`?" | A misspelt table: `observation` instead of `observations` |
+| [`sql-error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L263) | "List the prcp values from ``ds:sql`SELECT date, prcpp FROM observations WHERE station_id = 'ASN00015590'` ``" | A misspelt column in a query: `prcpp` instead of `prcp` |
+
+
+
 
 But by virtue of that comparison it does call out that the other implementations can spot an error and react to it.
 
