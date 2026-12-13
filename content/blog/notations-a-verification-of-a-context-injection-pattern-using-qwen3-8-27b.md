@@ -18,7 +18,7 @@ The difference to the @ example lies in that this is an extensible pattern that 
 
 To prove this, I've built an example implementation at [notations-in-prompts](https://github.com/nicholasf/notations-in-prompts) which uses data from weather stations in Australia (February, 2026) and the USA (February, 2019) available at the [National Centers for Environmental Information](https://www.ncei.noaa.gov/)[^cc-weather-attribution]. The [SUMMARY.md](https://github.com/nicholasf/notations-in-prompts/blob/main/SUMMARY.md) contains a high level overview of everything - the four notations I've used, the four different programming methods (skills, tools MCP, RAG), the datasets and the evals. All data has been converted into CSV form ([AU](https://github.com/nicholasf/notations-in-prompts/tree/main/data/au/raw), [USA](https://github.com/nicholasf/notations-in-prompts/tree/main/data/us)) and is loaded into an sqlite database. 
 
-One aspect of context engineering (or anything in applied AI) is that standards are currently emerging. Agent-harness creates differently structured contexts and have different ways of solving common problems - as we'll see particularly for skills. Then, each model has its own way of inferring meaning from the received context. So this brings about the importance of proving that something works, when building something between them, which is the other half of the effort behind this exercise. 
+One aspect of context engineering (or anything in applied AI) is that standards are currently emerging. Agent-harness create differently structured contexts and have different ways of solving common problems - as we'll see particularly for skills. Then, each model has its own way of inferring meaning from the received context. So this brings about the importance of proving that something works, when building something between them, which is the other half of the effort behind this exercise. 
 
 An "eval" is a criterion for testing whether a piece of context engineering is working to its intended effect (my definition - there might be better ones). There are five in this project, which I go into below. All [evals](https://github.com/nicholasf/notations-in-prompts/blob/main/SUMMARY.md#the-evals) have been run against an [Ollama](https://ollama.com/) mounted [qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) in my home lab, where I get around 80 tokens per second on my RTX-4090, which took approximately 60 hours of processing time. 
 
@@ -34,7 +34,7 @@ Fundamentally, this problem is about the transmission and reception of meaning, 
 
 ## The General Pattern With An Example
 
-The pattern is to define a notation that can be picked up in a programming loop somewhere between the agent-harness and the LLM so it is converted into an expanded form. Somewhere because different skills, tools and MCP have different sequences. I am going to explain everything using the skills based approach, as that is what the strongest implementation pattern to use, as we'll see later. 
+The pattern is to define a notation that can be picked up in a programming loop somewhere between the agent-harness and the LLM so it is converted into an expanded form. Somewhere because different skills, tools and MCP have different sequences. I am going to explain everything using the skills based approach, as it is the strongest implementation pattern to use, which we'll see later. 
 
 The [example project defines four forms of notations](https://github.com/nicholasf/notations-in-prompts/blob/main/SUMMARY.md#the-four-notations). I am using the third here as a working example:
 
@@ -76,7 +76,7 @@ The functionality relies on substituting a notation with an expanded form. So, i
 
 ## The Basics: Prefix-Caching and the Notation as a Skill Pattern across Agent-Harnesses
 
-The context is loaded and built by the agent-harness (pi, Claude Code) at startup. The user enters a message into the agent-harness' CLI, which then places the message into part of the context and sends it to the provider hosting the LLM. The LLM processes the message, builds its response, and sends it back to the agent-harness. Finally the agent-harness receives the context and organises it for the user to review the LLM's response. And this goes back and forward across a series of "turns" (conversational passes).
+The context is loaded and built by the agent-harness (pi, Claude Code) at startup. The user enters a message into the agent-harness's CLI, which then places the message into part of the context and sends it to the provider hosting the LLM. The LLM processes the message, builds its response, and sends it back to the agent-harness. Finally the agent-harness receives the context and organises it for the user to review the LLM's response. And this goes back and forward across a series of "turns" (conversational passes).
 
 The context document is append-only and is structured differently between agent-harnesses. This is because the makers of agent-harness utilise *prefix-caching*[^cc-prefix-caching] for optimal performance from LLMs. In my blog-speak, the operation is actually an appending of the expanded form after the notation into the context. 
 
@@ -163,7 +163,7 @@ Step 4 handles the resolution, after the user submits their prompt, into the exp
 
 As you can see, the expanded form also contains an `<instruction>` element, which I added during my testing to lift the correctness scores of the model's inference when interpreting the data.  
 
-The programming space for this sort of logic, during an agent-harness' loop to produce the context, also means other limitations and general awarenesses that are specific to pi and Claude. 
+The programming space for this sort of logic, during an agent-harness' loop to produce the context, also means other limitations and general awarenesses that are specific to pi and Claude Code. 
 
 I've considered:
 
@@ -346,7 +346,7 @@ It's verbose but I think it's worthwhile listing how the cases apply to each eva
 
 ## Observations
 
-RAG does not "resolve" the notation at all, in the sense that I have mentioned a resolver (thinking back to Step 4 in the text diagram above). It was included as a form of content injection for comparison but is a rougher instrument altogether in how to considers content for injection.
+RAG does not "resolve" the notation at all, in the sense that I have mentioned a resolver (thinking back to Step 4 in the text diagram above). It was included as a form of context injection for comparison but is a rougher instrument altogether in how to consider content for injection.
 
 What we are seeing in the final score on the Single turn eval is how often its previously built embeddings can be searched for similarity to the various cases and the notations that they carry. It just finds text that is similar to the whole message. After running the Single Turn eval, I elected not to run the Sessions, Stale and Recall tests because it was a foregone conclusion that it wouldn't score well in this sort of verification. 
 
@@ -368,7 +368,7 @@ The Error cases are scored separately from Single turn: they are the three cases
 
 What is to account for the skill being more reliable at helping the model return an error condition to the user, rather than making up an incorrect answer?
 
-Firstly, let's go over what the tool and MCP implementations did actually do.
+Firstly, let's go over what the tool and MCP implementations actually did.
 
 ### Repairing Notations that Breached a Validation Rule or Misspelt a Table Name
 
