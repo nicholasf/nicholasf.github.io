@@ -186,9 +186,9 @@ Both implementations follow similar patterns in the lifecycle of the agent-harne
 
 At startup, the notation tool is registered and hands back a description of the tool itself, to include in the context. Similarly, the MCP server is started by the agent-harness, a handshake occurs and the server responds with a description of the sqlite tool that it offers, which is placed in the context.
 
-So, these early instructions placed in the context explain to the LLM that a capability exists within the harness that it can *and should* call back to in order to resolve `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"`. 
+So, these early instructions placed in the context explain to the LLM that a capability exists within the harness that it can *and should* call back to in order to resolve the notation that is within the user message `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"`. 
 
-We'll soon see that the skill implementation is functionally better than these two implementations by roughly 14% in overall accuracy (using the Australian dataset), although for a particular edge condition which I think is an important point when programming against LLMs. 
+As it turns out, the skill implementation is functionally superior to these two implementations by a 14% difference. They largely perform the same when tested against qwen-3.8-27B, with around a 100% successful resolution of working with expanded notations, over a variety of evals (criteria) except for a key one, which I will explain quite soon. 
 
 ### RAG
 
@@ -200,11 +200,14 @@ So, the entire prompt - in this case "Among the rows ds:observations:first:8 sho
 
 A second key difference is that the dataset that is injected by the notation patterns we've discussed doesn't rely on prior work residing in a datastore in a particular format. The resolution of the notation happens in near real-time and can use any data source - granted it is not doing a similarity search.
 
-So, both are forms of context injection but they bear significant difference. It obviously falls to picking the appropriate solution for the appropriate problem.
+It's more fairly said that RAG isn't really a competitor to the above implementation of notations - it doesn't resolve the notation at all. It finds similarity for the entire prompt and returns it. I wanted to consider it as it's a well known form of context injection.
+
+So, when my evidence below says that RAG only worked to successfully answer questions like `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"` 22-29% of the time, it's with the advisory that is a very different pattern within the same family injection strategies for a context.
+
 
 ## Evals - Gates for Measuring Functional Quality of Interaction with LLMs
 
-Evals are a method of verifying that our leading question `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"` actually ends up being functionally effective for the LLM's inference. 
+Evals are a method of verifying that our leading question actually ends up being functionally effective for the LLM's inference. 
 
 They are synonymous with "gate" - an "is this in or out?" metric for judging whether a particular usage of an LLM passes or fails. 
 
@@ -218,7 +221,7 @@ In this project I have used [five evals](https://github.com/nicholasf/notations-
 | 4 | Stale | [4 (sessions only)](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/sessions.toml#L38-L64) | A question is answered early, then the data changes and the question is asked again. The answer must use the new value |
 | 5 | Recall | [1 (sessions only)](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/sessions.toml#L66-L70) | Asks about a value shown 47 turns earlier without repeating the notation |
 
-I will explain more about "cases" in a moment and will relate them to sampling to do into details soon. 
+I will explain more about "cases" in a moment and will relate them to sampling to delve into some of the details soon. 
 
 At a high level, I've been concerned to measure the effectiveness of the notation pattern across these 5 criteria, which I think are self explanatory given their descriptions. 
 
