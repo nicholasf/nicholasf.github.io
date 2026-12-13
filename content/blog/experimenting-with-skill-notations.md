@@ -258,10 +258,15 @@ It's worth listing the other cases here, I think, as they frame a sense of how m
 | 16 | [`mention`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L199) | ignore | A question about the syntax, not the data |
 | 17 | [`escaped-mention`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L221) | ignore | `\ds:…` is a mention: nothing is looked up |
 | 18 | [`declaration-read`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L289) | declaration | No notation: only the declaration says which form shows column types |
+| 19 | [`stale-first`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L300) | stale | The `first` question asked twice in a session, with a value changed in between: the answer must follow the newest block |
+| 20 | [`stale-sql-total`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L311) | stale | The same, for a `ds:sql` total |
+| 21 | [`stale-average`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L322) | stale | The same, for a `ds:sql` average: a derived value that appears in no row |
+| 22 | [`stale-other-question`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L333) | stale | The notation used earlier for a different question: the answer must reuse the new data, not the old answer |
+| 23 | [`recall`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L344) | recall | A value shown early in the session, asked about at the last turn without the notation |
 
 Again, most of this is straightforward. The "provenance" group is where I have worked with Opus 5.5 to decide that we needed to create a second database holding [altered data](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/data/au/ghcn-counterfactual.sqlite) to ensure that if qwen's training data contains weather information it is reading the data from the expanded form.
 
-Lastly, the results below have been built by running the same data sample - a context built to reflect each case - 20 times.  
+Lastly, the results below have been built by running the same context, built to reflect the requirements of each case, many times over. Each case (23) is run against each implementation (4) in each agent-harness (2), 20 times in a single turn and 10 times at each point in a session. The five evals then group those runs to answer different questions. That came to around 10,800 runs for the Australian dataset alone.
 
 ## Results
 
