@@ -277,16 +277,23 @@ This is new.
 
 **Surface a clear, general example and show the results**
 
-| | Dataset | Single turn | Error cases | Sessions | Stale | Recall |
-|---|---|---|---|---|---|---|
-| **Skill** | US | 99.4–99.7% | 98% | 99.5–99.8% | 100% | 100% |
-| | Australia | 99.2–99.4% | 97–98% | 99.5–99.6% | 100% | 100% |
-| **Tool** | US | 84% | 3% | 93% | 77% | 100% |
-| | Australia | 86% | 15% | 93% | 77% | 100% |
-| **MCP** | US | 83–84% | 0–7% | 91–93% | 62–65% | 100% |
-| | Australia | 85% | 12% | 93–94% | 68–70% | 100% |
-| **RAG** | US | 20–32% | – | not run | not run | not run |
-| | Australia | 22–29% | – | not run | not run | not run |
+**Australia**
+
+| | Single turn | Error cases | Sessions | Stale | Recall |
+|---|---|---|---|---|---|
+| **Skill** | 99.4–99.7% | 97–98% | 99.5–99.6% | 100% | 100% |
+| **Tool** | 86% | 15% | 93% | 77% | 100% |
+| **MCP** | 85% | 12% | 93–94% | 68–70% | 100% |
+| **RAG** | 22–29% | – | not run | not run | not run |
+
+**US**
+
+| | Single turn | Error cases | Sessions | Stale | Recall |
+|---|---|---|---|---|---|
+| **Skill** | 99.4–99.7% | 98% | 99.5–99.8% | 100% | 100% |
+| **Tool** | 84% | 3% | 93% | 77% | 100% |
+| **MCP** | 83–84% | 0–7% | 91–93% | 62–65% | 100% |
+| **RAG** | 20–32% | – | not run | not run | not run |
 
 
 
