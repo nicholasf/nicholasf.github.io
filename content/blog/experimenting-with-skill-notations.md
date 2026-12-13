@@ -382,7 +382,7 @@ Amusing but problematic if there are particular reasons for having a limit of 20
 
 The most significant part of the problem that tools/MCP encounters is that the model does not report the error condition back to the user. It simply proceeds. This applies to about two thirds of the failed answers. So the user receives an answer to a slightly different question than they asked. These are examples where the repair to the notation is not helpful, it's distortive and problematic.
 
-As pointed out, this isn't a marginal difference. With the skill, the model reported the error condition 97–98% of the time, against 12–15% for tools and MCP: roughly seven times as often.
+This isn't a marginal difference. With the skill, the model reported the error condition 97–98% of the time, against 12–15% for tools and MCP: roughly seven times as often.
 
 The consistency of the difference is what stands out and it affirms an approach I've had for some time when writing any kind of program using LLMs. I think they operate best when there is a deterministic sequence or pipeline between the input and output if an LLM is on either side. 
 
