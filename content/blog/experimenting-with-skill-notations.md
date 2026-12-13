@@ -233,9 +233,9 @@ Noticeably, I have not measured anything by their token count, although I could 
 
 The "Error cases" gate has been particularly interesting. We'll soon see that this is where the skill based pattern shines over other forms of building notations. Creating "cases" where a notation deliberately conveys an error scenario has brought about the biggest differentiator in what is the most effective approach.
 
-The cases that are mentioned are particular examples of exercising the pattern. The question I've been running with throughout this post `"Among the rows ds:observations:first:8 ..."` is - surprise - a case itself I've called [`first-count`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L137). I'll be discussing this case alongside [`first-count-error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L209) to draw conclusions about the notation pattern.
+The cases that are mentioned are particular examples of exercising the pattern. The question I've been running with throughout this post `"Among the rows ds:observations:first:8 ..."` is - surprise - a case itself I've called [`first-count`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L137). I'll be discussing this case alongside [`first-count-error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L209) to draw conclusions about the notation pattern and end this post.
 
-It's worth listing the other cases here, I think, as they frame a sense of how many dimensions you can consider bringing to a forming a measurement about whether or a piece of context engineering is working well.
+It's worth listing the other cases here, I think, as they frame a sense of how many dimensions you can consider bringing to a forming a measurement about whether or a piece of context engineering is working well. It's worth remembering that I have only discussed one notation form - `ds:{table}:first:{n}` - and that there are three others in the project, including a notation form that allows for sql queries ([with some protection mechanisms](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/dataset/skill/src/dataset_skill/sqlite_backend.py#L195-L218)) to be ran by a user in a prompt.
 
 
 | # | Case | Group | What it tests |
@@ -259,23 +259,11 @@ It's worth listing the other cases here, I think, as they frame a sense of how m
 | 17 | [`escaped-mention`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L221) | ignore | `\ds:…` is a mention: nothing is looked up |
 | 18 | [`declaration-read`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L289) | declaration | No notation: only the declaration says which form shows column types |
 
+Again, most of this is straightforward. The "provenance" group is where I have worked with Opus 5.5 to decide that we needed to create a second database holding [altered data](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/data/au/ghcn-counterfactual.sqlite) to ensure that if qwen's training data contains weather information it is reading the data from the expanded form.
 
-  Error cases is a subset of Single turn. Its three cases are among the 18, but they're scored separately because that's where Tool and MCP fall short.
-
-
-  Programming was usually based on reasoning about the deterministic outcome of functions. Painting boundaries around randomness, side-effects and other non-deterministic outcomes within programming is generally a harder topic.  
-
-Once you integrate an LLM into a causal chain you are introducing variance in the results it can produce. By building evals you construct a list of measurements that help you understand what you are letting in.
-
-This is new. 
-
-
- Understanding how to get the best result from an LLM means considering its constraints, such as context length and rot, but also considering nuances that tests its accuracy with the data, such as pptentially confusing wording in a question relating to a notation.
-
+Lastly, the results below have been built by running the same data sample - a context built to reflect each case - 20 times.  
 
 ## Results
-
-**Surface a clear, general example and show the results**
 
 **Australia**
 
@@ -294,6 +282,23 @@ This is new.
 | **Tool** | 84% | 3% | 93% | 77% | 100% |
 | **MCP** | 83–84% | 0–7% | 91–93% | 62–65% | 100% |
 | **RAG** | 20–32% | – | not run | not run | not run |
+
+
+
+
+  Error cases is a subset of Single turn. Its three cases are among the 18, but they're scored separately because that's where Tool and MCP fall short.
+
+
+  Programming was usually based on reasoning about the deterministic outcome of functions. Painting boundaries around randomness, side-effects and other non-deterministic outcomes within programming is generally a harder topic.  
+
+Once you integrate an LLM into a causal chain you are introducing variance in the results it can produce. By building evals you construct a list of measurements that help you understand what you are letting in.
+
+This is new. 
+
+
+ Understanding how to get the best result from an LLM means considering its constraints, such as context length and rot, but also considering nuances that tests its accuracy with the data, such as pptentially confusing wording in a question relating to a notation.
+
+
 
 
 
