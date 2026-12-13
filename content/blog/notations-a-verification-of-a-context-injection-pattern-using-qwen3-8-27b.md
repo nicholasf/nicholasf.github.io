@@ -266,7 +266,7 @@ It's worth listing the other cases here, I think, as they frame a sense of how m
 | 22 | [`stale-other-question`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L333) | stale | The notation used earlier for a different question: the answer must reuse the new data, not the old answer |
 | 23 | [`recall`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L344) | recall | A value shown early in the session, asked about at the last turn without the notation |
 
-Again, most of this is straightforward. The "provenance" group is where I have worked with Opus 5.5 to decide that we needed to create a second database holding [altered data](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/data/au/ghcn-counterfactual.sqlite) to ensure that if qwen's training data contains weather information it is reading the data from the expanded form that came from the altered database.
+Again, most of this is straightforward. The "provenance" group is where I have worked with Opus 5.5 to decide that we needed to create a second database holding [altered data](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/data/au/ghcn-counterfactual.sqlite) to ensure that if qwen3.8-27B's training data contains weather information it is reading the data from the expanded form that came from the altered database.
 
 Lastly, the results below have been built by running the same context, built to reflect the requirements of each case, many times. Each case (23) is run against each implementation (4) in each agent-harness (2), 20 times in a single turn and 10 times at each point in a session. The five evals then group those runs to answer different questions. That came to around 10,800 runs for the Australian dataset.
 
@@ -376,7 +376,7 @@ The failures aren't particularly wrong, although there was one hallucination.
 
 For example, in the `sql-error` case running in MCP, the resolver returned a real error twice (`no such column: prcpp`) and the model instead said that a "transient resolver glitch" had occurred, corrected the SQL query using the correct column name (`prcp`) and continued.
 
-Otherwise, Qwen finds an error in the notation itself - whether it's a request for too many first rows (`ds:observations:first:{n}`) or a mispelt table name (`ds:observation(s)`) - and tries to fix it by issuing another query back to the tool/MCP layer. 
+Otherwise, qwen3.8-27B finds an error in the notation itself - whether it's a request for too many first rows (`ds:observations:first:{n}`) or a mispelt table name (`ds:observation(s)`) - and tries to fix it by issuing another query back to the tool/MCP layer. 
 
 An aspect of this that is amusing lies in that the `ds:observations:first:{n}` notation specifies a limit size of 20 for `n`. When the model encountered erroneous uses of it with an `n` of 50 using a tool/MCP solution it sometimes issued back another call carrying a `ds:sql` query working around the limitation.
 
@@ -394,13 +394,15 @@ The consistency of the difference is what stands out and it affirms an approach 
 
 ## Conclusion
 
-In the case of the tool and MCP based approach, the model needs to decide each time on how to use the notation. For the skill, it has no choice, the expanded form is resolved independently of the model and is simply handed to it. Where the notation is resolved matters most - don't leave that to the LLM. The skill resolves it deterministically, in a program inside the harness, outside the judgement of the LLM, before the data crosses into an indeterminate processing layer. Tool and MCP leave it to the model to decide when to resolve the notation, and what to do when that fails.
+In the case of the tool and MCP based approach, the model needs to decide each time on how to use the notation. For the skill, it has no choice, the expanded form is resolved independently of the model and is simply handed to it. Where the notation is resolved matters most - don't leave that to the LLM. The skill resolves it deterministically, in a program inside the harness, outside the judgement of the LLM, before the data crosses into an indeterminate processing layer. 
 
-So, for this part, ensure that the types of errors that you care about the most aren't the ones interpreted by an LLM.
+Make sure that the errors that you care about the most aren't the ones interpreted by an LLM.
 
-This fits a thought I've had about using LLMs generally for some time as I've adopted them in my programming. 
+This fits a thought I've had about using LLMs generally for some time as I've adopted them in my programming. All of this began when I worked out that I'd much rather write scripts for any deterministic functionality I want from skills, rather than rely upon the interpretation of a particular model reading one of my markdown files. Verification paints the boundaries of the square that an LLM should fit into with repeatable criteria. So those are the two techniques I have surfaced for myself through this exercise - pick the most deterministic programming option for integrating with LLMs and verify with evals.
 
-The context injection pattern itself is a useful alternative to RAG when wanting to have
+The notation pattern itself is a useful complement to RAG. I can see it being handy for organisations that have extensible agent-harnesses and need to reliably refer to data that is described with fine grain precision or that might need to change more frequently than the RAG pattern allows for.
+
+These results were generated from one model - qwen3.8-27B. I have explained how to configure the project to be run against other models. They're evidence for the pattern rather than a guarantee of it. 
 
 ### Footnotes
 
