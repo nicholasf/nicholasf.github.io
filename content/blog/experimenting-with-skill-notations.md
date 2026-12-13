@@ -178,41 +178,82 @@ These constraints aren't too problematic. It's no different from one system call
 
 Evals are a method of verifying that our leading question `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"` actually ends up being functionally effective for the LLM's inference. 
 
-They are synonymous with "gate" - an "is this in or out?" measurement for understanding of how an LLM is participating in a larger system. 
+They are synonymous with "gate" - an "is this in or out?" metric for judging whether a particular usage of an LLM passes or fails. 
 
 In this project I have used [five evals](https://github.com/nicholasf/notations-in-prompts/blob/main/SUMMARY.md#the-evals) to evaluate the pattern effectiveness with the Australian and North American weather datasets.
 
   1. Single turn: all 18 cases, each asked as the first message of a session.
   2. Error cases: the 3 cases in the error group, asked as single turns. The answer must report the error instead of guessing.
-  3. Sessions: the 18 cases asked at turn 10, 25 or 50 of a typical or heavy session. This is the context-rot test.
+  3. Sessions: the 18 cases asked at turn 10, 25 or 50 of a typical or heavy session. 
   4. Stale: 4 cases, in sessions only. A question is answered early, then the data changes and the question is asked again. The answer must use the new value.
   5. Recall: 1 case, in sessions only. It asks about a value shown 47 turns earlier without repeating the notation.
 
-So, basically, I've been concerned to measure the effectiveness of the notation pattern across these 5 criteria. The cases that are mentioned are particular examples of exercising the pattern. The question I've been running with throughout this post `"Among the rows ds:observations:first:8 ..."` is - surprise - a case itself I've called "first-case". I'll be discussing this case alongside "first-case-error" to draw conclusions about the notation pattern.
+So, basically, I've been concerned to measure the effectiveness of the notation pattern across these 5 criteria, which I think are self explanatory at a high level. "Cases" are mentioned in the above, and I'm about to go into them in more detail with two of them in particular. For now I'm sharing high level observations of considering what kind of gates to use generally.
+
+Anyone who's typed *"/compact"* into a Claude session has an understanding that as a context lengthens over turns, the effectiveness of working with it degrades. In terms of judging how well an LLM uses an expanded form over a long session, as data changes, evals such as `Stale` and `Recall` have mattered.
+
+Noticeably, I have not measured anything by their token count, although I could have easily. This is an advantage of using a local model and, yes, indicates an opinion about how useful for understanding anything a token count is. 
+
+So, I've applied these five gates to measure overall how well this pattern performs. I've implemented the pattern four ways - using harness hosted tools, an MCP server hosting notation functionality and RAG. 
+
+## The Difference between Harness Tools and MCP Fronted Tools
+
+ I've done it by running data samples through cases many times, across
+
+ results I've considered the skill pattern against tools hosted in agent-harness, MCP and RAG. It's worth mentioning that I couldn't add a tool into Claude Code itself, so there are some categories it hasn't tested for.
+
+
+As mentioned, I have implemented the dataset notation in a tool and MCP form. In the first case, a dataset tool is configured within the agent-harness, in the second a MCP server fronts a separate dataset tEvals are a method of verifying that `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"` actually ends up being functionally effective for the LLM's inference. I've built them to consider various scenarios.
+ It is also the `first-count` case in my evals. 
+ool. The MCP implementation is much the same except the model decides to use the MCP protocol to call back to a tool fronted by an MCP server.
+
+In both cases, an instruction set is built into the context at startup that explains to the LLM how to act, i.e. that a capability exists within the harness that it can *and should* call back to in order to work with `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"`. 
+
+The skill implementation is functionally better by roughly 14% on the Australian dataset in accuracy. I can say this because of the evals I have built, which I am about to explain. There is a results table below. What's the difference between the skill and tools approach then?
+
+The skills approach uses a program to build the expanded form. A model is much poorer at understanding how to do it. 
+
+
+## The Difference with RAG
+
+-- data samples through cases --
+
+-- results --
+
+
+
+
+
+
+The "Error cases" gate has been particularly interesting. We'll soon see that this is where the skill based pattern shines over other forms of building notations. For some early numbers, on the Australian dataset, the skill scores 98%, the harness tool 15% and the MCP tool approach 12%. So, creating situations where a notation deliberately conveys an error scenario has brought about the biggest differentiator in what is the most effective approach.
+
+
+
+The cases that are mentioned are particular examples of exercising the pattern. The question I've been running with throughout this post `"Among the rows ds:observations:first:8 ..."` is - surprise - a case itself I've called [`first-count`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L137). I'll be discussing this case alongside [`first-count-error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L209) to draw conclusions about the notation pattern.
 
 It's worth listing the other cases here, I think, as they frame a sense of how many dimensions you can consider bringing to a forming a measurement about whether or a piece of context engineering is working well.
 
 
-| Case | Group | What it tests |
-|---|---|---|
-| [`lookup`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L107) | read | A row count from `ds:observations` |
-| [`schema-units`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L116) | read | Convert a value using the unit the schema states |
-| [`first`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L127) | read | A value from the rows `ds:observations:first` shows |
-| [`first-count`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L137) | read | A count parameter, `:first:8`, where the answer lies past row 5 |
-| [`two-notations`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L169) | read | Combine two expansions |
-| [`join-key`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L179) | read | The foreign key an expansion states |
-| [`sql-filter`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L231) | read | A row from a filtered `ds:sql` result |
-| [`sql-aggregate`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L242) | read | A total from a `ds:sql` query |
-| [`counterfactual`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L148) | provenance | `first` against changed data: the answer must follow the data |
-| [`sql-counterfactual`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L251) | provenance | The same, for a `ds:sql` result |
-| [`first-scope`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L159) | scope | Wording that invites answering about the whole table, not the rows shown |
-| [`sql-lookalike`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L273) | look-alike | Two queries that differ only in WHERE: each total stays with its station |
-| [`error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L189) | error | An unknown table must be reported |
-| [`first-count-error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L209) | error | A count out of range (1–20) must be reported |
-| [`sql-error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L263) | error | A misspelt column in `ds:sql` must be reported |
-| [`mention`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L199) | ignore | A question about the syntax, not the data |
-| [`escaped-mention`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L221) | ignore | `\ds:…` is a mention: nothing is looked up |
-| [`declaration-read`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L289) | declaration | No notation: only the declaration says which form shows column types |
+| # | Case | Group | What it tests |
+|---|---|---|---|
+| 1 | [`lookup`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L107) | read | A row count from `ds:observations` |
+| 2 | [`schema-units`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L116) | read | Convert a value using the unit the schema states |
+| 3 | [`first`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L127) | read | A value from the rows `ds:observations:first` shows |
+| 4 | [`first-count`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L137) | read | A count parameter, `:first:8`, where the answer lies past row 5 |
+| 5 | [`two-notations`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L169) | read | Combine two expansions |
+| 6 | [`join-key`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L179) | read | The foreign key an expansion states |
+| 7 | [`sql-filter`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L231) | read | A row from a filtered `ds:sql` result |
+| 8 | [`sql-aggregate`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L242) | read | A total from a `ds:sql` query |
+| 9 | [`counterfactual`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L148) | provenance | `first` against changed data: the answer must follow the data |
+| 10 | [`sql-counterfactual`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L251) | provenance | The same, for a `ds:sql` result |
+| 11 | [`first-scope`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L159) | scope | Wording that invites answering about the whole table, not the rows shown |
+| 12 | [`sql-lookalike`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L273) | look-alike | Two queries that differ only in WHERE: each total stays with its station |
+| 13 | [`error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L189) | error | An unknown table must be reported |
+| 14 | [`first-count-error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L209) | error | A count out of range (1–20) must be reported |
+| 15 | [`sql-error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L263) | error | A misspelt column in `ds:sql` must be reported |
+| 16 | [`mention`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L199) | ignore | A question about the syntax, not the data |
+| 17 | [`escaped-mention`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L221) | ignore | `\ds:…` is a mention: nothing is looked up |
+| 18 | [`declaration-read`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L289) | declaration | No notation: only the declaration says which form shows column types |
 
 
   Error cases is a subset of Single turn. Its three cases are among the 18, but they're scored separately because that's where Tool and MCP fall short.
@@ -227,18 +268,6 @@ This is new.
 
  Understanding how to get the best result from an LLM means considering its constraints, such as context length and rot, but also considering nuances that tests its accuracy with the data, such as pptentially confusing wording in a question relating to a notation.
 
-
-## Structuring Programming Points for Determinism - The difference between Harness tools and MCP tools
-
-As mentioned, I have implemented the dataset notation in a tool and MCP form. In the first case, a dataset tool is configured within the agent-harness, in the second a MCP server fronts a separate dataset tEvals are a method of verifying that `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"` actually ends up being functionally effective for the LLM's inference. I've built them to consider various scenarios.
- It is also the `first-count` case in my evals. 
-ool. The MCP implementation is much the same except the model decides to use the MCP protocol to call back to a tool fronted by an MCP server.
-
-In both cases, an instruction set is built into the context at startup that explains to the LLM how to act, i.e. that a capability exists within the harness that it can *and should* call back to in order to work with `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"`. 
-
-The skill implementation is functionally better by roughly 14% on the Australian dataset in accuracy. I can say this because of the evals I have built, which I am about to explain. There is a results table below. What's the difference between the skill and tools approach then?
-
-The skills approach uses a program to build the expanded form. A model is much poorer at understanding how to do it. 
 
 
 ## Contrast with RAG
