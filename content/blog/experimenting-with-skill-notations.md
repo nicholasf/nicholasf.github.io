@@ -24,7 +24,7 @@ An "eval" is a criteria for testing whether a piece of context engineering is wo
 
 Just follow [these steps](https://github.com/nicholasf/notations-in-prompts#test-your-own-model) If you want to prove that it works for your own model.
 
-For the evals, I have had Claude generate them in plain Python. They represent testing the notation across different sized contexts, beginning simply with a one-turn conversation and then, later, enlarging to 10, 25 and 50 turn based conversations. The evals represent different things to consider when understanding if the pattern is effective. Then I've done it for the different implementation types that can be used for notations - skills, tools, MCP - and, finally, constrasted it to running via RAG. So, for those permutations (eval to case to turn sizes for each implementation pattern), there were roughly 21k "runs" to build the results table you'll find at the bottom of this blog. The [AU and US datasets](https://github.com/nicholasf/notations-in-prompts/tree/main/results) each had 10.5k results which I recorded in [JSON Line](https://jsonlines.org/) files for later analysis using Claude Code Opus 5.5.
+For the evals, I have had Claude generate them in plain Python. They represent testing the notation across different sized contexts, beginning simply with a one-turn conversation and then, later, enlarging to 10, 25 and 50 turn based conversations. The evals represent different things to consider when understanding if the pattern is effective. Then I've done it for the different implementation types that can be used for notations - skills, tools, MCP - and, finally, constrasted it to running via RAG. So, for those permutations (eval to case to turn sizes for each implementation pattern), there were roughly 22k "runs" to build the results table you'll find at the bottom of this blog. The [AU and US datasets](https://github.com/nicholasf/notations-in-prompts/tree/main/results) each had 10.8k and 11.4k results which I recorded in [JSON Line](https://jsonlines.org/) files for later analysis using Claude Code Opus 5.5.
 
 The basic building block was an early implementation of notations I did in two of my skills - [topology-skill](https://github.com/nicholasf/topology-skill/blob/main/src/topology/resolve_notation.py) and [track-tasks-skill](https://github.com/nicholasf/track-tasks-skill/blob/main/scripts/notation.py). I developed them naively, then thought they were a useful pattern that I wanted to explore and then I built the example [implementation](https://github.com/nicholasf/notations-in-prompts) which had to become more rigorous to prove that the pattern actually worked.
 
@@ -188,7 +188,7 @@ At startup, the notation tool is registered and hands back a description of the 
 
 So, these early instructions placed in the context explain to the LLM that a capability exists within the harness that it can *and should* call back to in order to resolve the notation that is within the user message `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"`. 
 
-As it turns out, the skill implementation is functionally superior to these two implementations by a 14% difference. They largely perform the same when tested against qwen-3.8-27B, with around a 100% successful resolution of working with expanded notations, over a variety of evals (criteria) except for a key one, which I will explain quite soon. 
+As it turns out, the skill implementation is functionally superior to these two implementations. They perform almost identically when tested against qwen3.8-27B, resolving valid notations close to 100% of the time, except in a key area, which I will explain quite soon.
 
 ### RAG
 
@@ -202,7 +202,7 @@ A second key difference is that the dataset that is injected by the notation pat
 
 It's more fairly said that RAG isn't really a competitor to the above implementation of notations - it doesn't resolve the notation at all. It finds similarity for the entire prompt and returns it. I wanted to consider it as it's a well known form of context injection.
 
-So, when my evidence below says that RAG only worked to successfully answer questions like `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"` 22-29% of the time, it's with the advisory that is a very different pattern within the same family injection strategies for a context.
+So, when my results below show RAG scoring 26–30% in Single turn, and 0% on `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"` itself, it's with the advisory that it is a very different pattern within the same family of injection strategies.
 
 
 ## Evals - Gates for Measuring Functional Quality of Interaction with LLMs
@@ -350,11 +350,11 @@ What we are seeing in the final score on the Single turn eval is how often its p
 
 Additionally, the Error cases rely on a resolver layer rejecting a notation due to poor formatting, misnaming, etc., and putting that feedback into the context. RAG does not have a resolver component. Specifically, it does not have a way of noticing that a notation is in an erroneous state; it can only search for similarities on the erroneous state. Hence the hyphen.
 
-The leading question I've been considering - `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"` - is, as I've mentioned the [first-count](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L137) case, listed fourth in the table of cases above. It's used in the first three evals - Single turn, Error cases and Sessions.
+The leading question I've been considering - `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"` - is, as I've mentioned the [first-count](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L137) case, listed fourth in the table of cases above. It's used in Single turn and Sessions, and its broken twin, first-count-error, is one of the Error cases.
 
 What's significant is that skill, tools and MCP all did a good job of reading and resolving the notations in a single turn. Where they differed was in how well the model was able to notice and report back errors to a user when they occurred.
 
-The Error cases themselves are a special subset of the Single Turn results, involving an error scenario. 
+The Error cases are scored separately from Single turn: they are the three cases where the notation is deliberately broken.
 
 ### Error cases
 
@@ -382,7 +382,7 @@ Amusing but problematic if there are particular reasons for having a limit of 20
 
 The most significant part of the problem that tools/MCP encounters is that the model does not report the error condition back to the user. It simply proceeds. This applies to about two thirds of the failed answers. So the user receives an answer to a slightly different question than they asked. These are examples where the repair to the notation is not helpful, it's distortive and problematic.
 
-As pointed out, this isn't a marginal difference. The model had a roughly 80% better chance of reliably representing an error condition if the skill implementation had been used.
+As pointed out, this isn't a marginal difference. With the skill, the model reported the error condition 97–98% of the time, against 12–15% for tools and MCP: roughly seven times as often.
 
 The consistency of the difference is what stands out and it affirms an approach I've had for some time when writing any kind of program using LLMs. I think they operate best when there is a deterministic sequence or pipeline between the input and output if an LLM is on either side. 
 
