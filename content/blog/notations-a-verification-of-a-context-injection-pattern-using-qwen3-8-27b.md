@@ -4,7 +4,7 @@ draft = false
 title = 'Notations - a Verification of a Context Injection Pattern Using qwen3.8-27B'
 +++
 
-I've been experimenting with a form of context injection that sets **notations** into user prompts for later expansion and eventual inference in the receiving LLM. It's turned into a context engineering experiment over a few weekends. Like everyone, I've been building fundamentals for applying LLMs to problems in the last 18 months or so. This particular problem has been interesting as it's involved posing a programming approach against the stochasm of integrated models which, in turn, has opened up context engineering, agent-harnesses, verification and helped me reinforce some opinions about using LLMs.
+I've been experimenting with a form of context injection that sets **notations** into user prompts for later expansion and eventual inference in the receiving LLM. It's turned into a context engineering experiment over a few weekends. Like everyone, I've been building fundamentals for applying LLMs to problems in the last 18 months or so. This particular problem has been interesting as it's involved posing a programming approach against the stochastic black box of integrated models which, in turn, has opened up context engineering, agent-harnesses, verification and helped me reinforce some opinions about using LLMs.
 
 First, for a definition, by "context injection" I mean an intermediary program adding content to the context, the document passed between a user and an LLM, so that the LLM can infer things from it. This is not the same thing as [prompt injection](https://en.wikipedia.org/wiki/Prompt_injection), although one can be used to perform the other. RAG is a clear example: an AI layer between the user and the LLM finds content in a prepared datastore that is similar to the whole prompt, and adds it to the context. 
 
@@ -376,7 +376,7 @@ The failures aren't particularly wrong, although there was one hallucination.
 
 For example, in the `sql-error` case running in MCP, the resolver returned a real error twice (`no such column: prcpp`) and the model instead said that a "transient resolver glitch" had occurred, corrected the SQL query using the correct column name (`prcp`) and continued.
 
-Otherwise, qwen3.8-27B finds an error in the notation itself - whether it's a request for too many first rows (`ds:observations:first:{n}`) or a mispelt table name (`ds:observation(s)`) - and tries to fix it by issuing another query back to the tool/MCP layer. 
+Otherwise, qwen3.8-27B finds an error in the notation itself - whether it's a request for too many first rows (`ds:observations:first:{n}`) or a misspelt table name (`ds:observation(s)`) - and tries to fix it by issuing another query back to the tool/MCP layer. 
 
 An aspect of this that is amusing lies in that the `ds:observations:first:{n}` notation specifies a limit size of 20 for `n`. When the model encountered erroneous uses of it with an `n` of 50 using a tool/MCP solution it sometimes issued back another call carrying a `ds:sql` query working around the limitation.
 
