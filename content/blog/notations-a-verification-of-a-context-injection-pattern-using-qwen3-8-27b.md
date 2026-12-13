@@ -400,7 +400,7 @@ Make sure that the errors that you care about the most aren't the ones interpret
 
 This fits a thought I've had about using LLMs generally for some time as I've adopted them in my programming. All of this began when I worked out that I'd much rather write scripts for any deterministic functionality I want from skills, rather than rely upon the interpretation of a particular model reading one of my markdown files. Verification paints the boundaries of the square that an LLM should fit into with repeatable criteria. So those are the two techniques I have surfaced for myself through this exercise - pick the most deterministic programming option for integrating with LLMs and verify with evals.
 
-The notation pattern itself is a useful complement to RAG. I can see it being handy for organisations that have extensible agent-harnesses and need to reliably refer to data that is described with fine grain precision or that might need to change more frequently than the RAG pattern allows for.
+The notation pattern itself is a useful complement to RAG. I can see it being handy for organisations that have extensible agent-harnesses and need to reliably refer to data that is described with fine-grained precision or that might need to change more frequently than the RAG pattern allows for.
 
 These results were generated from one model - qwen3.8-27B. I have explained how to configure the project to be run against other models. They're evidence for the pattern rather than a guarantee of it. 
 
