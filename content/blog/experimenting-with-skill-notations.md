@@ -174,7 +174,7 @@ The programming space for this sort of logic, during an agent-harness' loop to p
 
 These constraints aren't too problematic. It's no different from one system calling another in other scenarios, although the space feels snug when it's embedding programming logic within the agent-harness. It really depends on the kind of problem you a It is also the `first-count` case in my evals. re solving. And once you start seeing and exploring in this programming space the idea of context engineering becomes quite interesting - agent-harnesses can be written to face into particular limitations if necessary.
 
-## Alternative Implementations - Tools within the Harness, MCP and RAG.
+### Alternative Implementations - Tools within the Harness and MCP
 
 I have also implemented the dataset notation as a tool housed within pi, an MCP capability and using RAG. I've then tested all four implementations with testing data I am going to discuss. I'd like to quickly explain these three other implementations before we go through the testing data.
 
@@ -190,18 +190,15 @@ So, these early instructions placed in the context explain to the LLM that a cap
 
 We'll soon see that the skill implementation is functionally better than these two implementations by roughly 14% in overall accuracy (using the Australian dataset), although for a particular edge condition which I think is an important point when programming against LLMs. 
 
-For RAG, the 
+### RAG
 
-## The Difference with RAG
+I have included [RAG](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/rag/README.md) (Retrieval Augmentation Generation) as a consideration point as it is probably the most widely known form of context injection. The notation pattern is markedly different from how RAG operates and I think this makes it interesting.
 
--- data samples through cases --
+RAG operates by preparing a dataset about custom content that sits in a tokenized format ahead of time. At runtime, the entire prompt - "Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"` is passed to the RAG backend, where an embedding model runs a similarity search on the dataset. This is the first important difference between notations and RAG - the surface area of notations is restricted to the text space delimited by the notation-key and the surrounding text. For RAG each token in the prompt - the "Among, rows, lowest, value" tokens are also considered for their similarity, as much as the notation itself. RAG does not let you target particular areas of the prompt, it looks for similarities to the entire user message.
 
--- results --
+Similarly, for this to occur a corpus of text will need to have been previously converted into a tokenised dataset for an embedding model to compare to the incoming tokens from the user's prompt to look for similarity. So, notations can resolve particular sections of the user prompt with a near-realtime lookup of non-tokenized data that can be as dynamic as needed.
 
-
-
-
-
+With the above said, I am presenting a view of RAG that sticks to its orthodox implementations. There could be further specialisations of how to use RAG to solve a problem like notations but, generally, I think the the pattern is best solved by skills, tools or MCP, and they fit a problem shape that RAG isn't suited to.
 
 ## Evals - Gates for Measuring Functional Quality of Interaction with LLMs
 
