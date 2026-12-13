@@ -404,6 +404,10 @@ The notation pattern itself is a useful complement to RAG. I can see it being ha
 
 These results were generated from one model - qwen3.8-27B. I have explained how to configure the project to be run against other models. They're evidence for the pattern rather than a guarantee of it. 
 
+For everything that we gain from using LLMs, the fact that we need to perform eval testing for every different model is an obvious point of friction with having an easy life. These evals took me around 60 hours to run exhaustively, whereas the other parts of the system are much faster to test. I would also consider how to structure a system using an LLM to make it friendly for continuous deployment - I would want to ensure that the build tempos for LLM related artifacts are separate and do not slow the builds of other parts of the system.
+
+I have a demonstrated preference for open and local models like qwen3.8-27B, although I have used Opus 5.5 to help me write the project and form views. Besides the fact that I wouldn't want to use the model assisting me to test the same model I am evaluating, I have hopes for using open models generally - if they are hosted locally, even better.
+
 ### Footnotes
 
 [^cc-@]: For pi, the file path is referenced as a @path in the text of the context then passed to the LLM, which [decides whether to use a file read tool to open it](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/src/core/tools/path-utils.ts). For Claude Code, the harness finds the notation and [includes the file's contents in the context if it's an appropriate size](https://code.claude.com/docs/en/common-workflows#reference-files-and-directories), sending the full file contents to the model. 
