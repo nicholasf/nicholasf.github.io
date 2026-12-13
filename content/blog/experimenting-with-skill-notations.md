@@ -1,7 +1,7 @@
 +++
 date = '2026-11-08T18:52:04+11:00'
 draft = true
-title = 'Notations - an elaboration of a common Context Injection Pattern with a Local LLM'
+title = 'Notations - a Verification of a Context Injection Pattern Using a Local LLM'
 +++
 
 I've been experimenting with a form of context injection that sets **notations** into user prompts for later expansion and eventual inference in the receiving LLM. It's turned into a context engineering experiment over a few weekends. Like everyone, I've been building fundamentals for applying LLMs to problems in the last 18 months. This particular problem has been interesting as it's involved posing a programming approach against the stochasm of integrated models which, in turn, has opened up context engineering, agent harnesses, verification and helped me reinforce some opinions about using LLMs.
@@ -174,45 +174,23 @@ The programming space for this sort of logic, during an agent-harness' loop to p
 
 These constraints aren't too problematic. It's no different from one system calling another in other scenarios, although the space feels snug when it's embedding programming logic within the agent-harness. It really depends on the kind of problem you a It is also the `first-count` case in my evals. re solving. And once you start seeing and exploring in this programming space the idea of context engineering becomes quite interesting - agent-harnesses can be written to face into particular limitations if necessary.
 
-## Evals - Gates for Measuring Functional Quality of Interaction with LLMs
+## Alternative Implementations - Tools within the Harness, MCP and RAG.
 
-Evals are a method of verifying that our leading question `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"` actually ends up being functionally effective for the LLM's inference. 
+I have also implemented the dataset notation as a tool housed within pi, an MCP capability and using RAG. I've then tested all four implementations with testing data I am going to discuss. I'd like to quickly explain these three other implementations before we go through the testing data.
 
-They are synonymous with "gate" - an "is this in or out?" metric for judging whether a particular usage of an LLM passes or fails. 
+For the [tool](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/tool/README.md) approach, it's an [sqlite-tool](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/tool/src/sqlite_tool/__main__.py) script configured within pi. At the timing of building this project it is not possible to house custom tools within the Claude Code agent-harness. There isn't a Claude Code equivalent to pi's [extension API](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md), although extensibility is possible (e.g. via MCP below). Tools are just capabilities that are configured within a harness that allow an agent to do things. You'll commonly find read, `grep`, `write`, `tools`, etc. in harnesses. By themselves LLMs cannot act in the world - they need to work through agents with tools.  
 
-In this project I have used [five evals](https://github.com/nicholasf/notations-in-prompts/blob/main/SUMMARY.md#the-evals) to evaluate the pattern effectiveness with the Australian and North American weather datasets.
+The [MCP](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/mcp/README.md) implementation stands up an MCP server that can be configured in [pi](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/mcp/harnesses/pi/mcp.example.json) and in [Claude Code](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/mcp/harnesses/claude-code/mcp.example.json). This means that the agent-harness can use a specific transport, in this case `stdio`, to carry the MCP protocol to the [server](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/mcp/src/sqlite_mcp/server.py) which itself has a tool for [resolving notations with an SQL query](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/mcp/src/sqlite_mcp/sqlite_backend.py).
 
-  1. Single turn: all 18 cases, each asked as the first message of a session.
-  2. Error cases: the 3 cases in the error group, asked as single turns. The answer must report the error instead of guessing.
-  3. Sessions: the 18 cases asked at turn 10, 25 or 50 of a typical or heavy session. 
-  4. Stale: 4 cases, in sessions only. A question is answered early, then the data changes and the question is asked again. The answer must use the new value.
-  5. Recall: 1 case, in sessions only. It asks about a value shown 47 turns earlier without repeating the notation.
+Both implementations follow similar patterns in the lifecycle of the agent-harness when processing notations.
 
-So, basically, I've been concerned to measure the effectiveness of the notation pattern across these 5 criteria, which I think are self explanatory at a high level. "Cases" are mentioned in the above, and I'm about to go into them in more detail with two of them in particular. For now I'm sharing high level observations of considering what kind of gates to use generally.
+At startup, the notation tool is registered and hands back a description of the tool itself, to include in the context. Similarly, the MCP server is started by the agent-harness, a handshake occurs and the server responds with a description of the sqlite tool that it offers, which is placed in the context.
 
-Anyone who's typed *"/compact"* into a Claude session has an understanding that as a context lengthens over turns, the effectiveness of working with it degrades. In terms of judging how well an LLM uses an expanded form over a long session, as data changes, evals such as `Stale` and `Recall` have mattered.
+So, these early instructions placed in the context explain to the LLM that a capability exists within the harness that it can *and should* call back to in order to resolve `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"`. 
 
-Noticeably, I have not measured anything by their token count, although I could have easily. This is an advantage of using a local model and, yes, indicates an opinion about how useful for understanding anything a token count is. 
+We'll soon see that the skill implementation is functionally better than these two implementations by roughly 14% in overall accuracy (using the Australian dataset), although for a particular edge condition which I think is an important point when programming against LLMs. 
 
-So, I've applied these five gates to measure overall how well this pattern performs. I've implemented the pattern four ways - using harness hosted tools, an MCP server hosting notation functionality and RAG. 
-
-## The Difference between Harness Tools and MCP Fronted Tools
-
- I've done it by running data samples through cases many times, across
-
- results I've considered the skill pattern against tools hosted in agent-harness, MCP and RAG. It's worth mentioning that I couldn't add a tool into Claude Code itself, so there are some categories it hasn't tested for.
-
-
-As mentioned, I have implemented the dataset notation in a tool and MCP form. In the first case, a dataset tool is configured within the agent-harness, in the second a MCP server fronts a separate dataset tEvals are a method of verifying that `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"` actually ends up being functionally effective for the LLM's inference. I've built them to consider various scenarios.
- It is also the `first-count` case in my evals. 
-ool. The MCP implementation is much the same except the model decides to use the MCP protocol to call back to a tool fronted by an MCP server.
-
-In both cases, an instruction set is built into the context at startup that explains to the LLM how to act, i.e. that a capability exists within the harness that it can *and should* call back to in order to work with `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"`. 
-
-The skill implementation is functionally better by roughly 14% on the Australian dataset in accuracy. I can say this because of the evals I have built, which I am about to explain. There is a results table below. What's the difference between the skill and tools approach then?
-
-The skills approach uses a program to build the expanded form. A model is much poorer at understanding how to do it. 
-
+For RAG, the 
 
 ## The Difference with RAG
 
@@ -221,6 +199,35 @@ The skills approach uses a program to build the expanded form. A model is much p
 -- results --
 
 
+
+
+
+
+## Evals - Gates for Measuring Functional Quality of Interaction with LLMs
+
+Evals are a method of verifying that our leading question `"Among the rows ds:observations:first:8 shows, what is the lowest tmin value?"` actually ends up being functionally effective for the LLM's inference. 
+
+They are synonymous with "gate" - an "is this in or out?" metric for judging whether a particular usage of an LLM passes or fails. 
+
+In this project I have used [five evals](https://github.com/nicholasf/notations-in-prompts/blob/main/SUMMARY.md#the-evals) to evaluate the pattern effectiveness with the Australian and North American weather datasets.
+
+| # | Eval | Cases | What it asks |
+|---|---|---|---|
+| 1 | Single turn | [All 18](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml) | Each case asked as the first message of a session |
+| 2 | Error cases | 3: [`error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L189), [`first-count-error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L209), [`sql-error`](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml#L263) | Asked as single turns. The answer must report the error instead of guessing |
+| 3 | Sessions | [All 18](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/cases.toml) | Each case asked at turn 10, 25 or 50 of a [typical or heavy session](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/sessions.toml#L5-L13) |
+| 4 | Stale | [4 (sessions only)](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/sessions.toml#L38-L64) | A question is answered early, then the data changes and the question is asked again. The answer must use the new value |
+| 5 | Recall | [1 (sessions only)](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/eval/au/sessions.toml#L66-L70) | Asks about a value shown 47 turns earlier without repeating the notation |
+
+I will explain more about "cases" in a moment and will relate them to sampling to do into details soon. 
+
+At a high level, I've been concerned to measure the effectiveness of the notation pattern across these 5 criteria, which I think are self explanatory given their descriptions. 
+
+Anyone who's typed *"/compact"* into a Claude session has an understanding that as a context lengthens over turns, the effectiveness of working with it degrades. In terms of judging how well an LLM uses an expanded form over a long session, as data changes, evals such as `Stale` and `Recall` have mattered.
+
+Noticeably, I have not measured anything by their token count, although I could have easily. This is an advantage of using a local model and, yes, indicates an opinion about how useful for understanding anything a token count is.
+
+So, I've applied these five gates to measure overall how well this pattern performs. I've implemented the pattern four ways - using harness hosted tools, an MCP server hosting notation functionality and RAG. 
 
 
 
