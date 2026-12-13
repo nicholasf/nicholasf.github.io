@@ -370,11 +370,11 @@ What is to account for the skill being more reliable at helping the model return
 
 Firstly, let's go over what the tool and MCP implementations actually did.
 
-### Repairing Notations that Breached a Validation Rule or Misspelt a Table Name
+### Failures on the Error Case Eval - Repairing Notations, Concealing Errors and Hallucinations
 
-The failures aren't particularly wrong, although there was one hallucination.
+The failures aren't particularly damning, although there were some hallucinations.
 
-For example, in the `sql-error` case running in MCP, the resolver returned a real error twice (`no such column: prcpp`) and the model instead said that a "transient resolver glitch" had occurred, corrected the SQL query using the correct column name (`prcp`) and continued.
+One example - in the `sql-error` case running in MCP, the resolver returned a real error twice (`no such column: prcpp`) and the model instead said that a "transient resolver glitch" had occurred, corrected the SQL query using the correct column name (`prcp`) and continued.
 
 Otherwise, qwen3.8-27B finds an error in the notation itself - whether it's a request for too many first rows (`ds:observations:first:{n}`) or a misspelt table name (`ds:observation(s)`) - and tries to fix it by issuing another query back to the tool/MCP layer. 
 
