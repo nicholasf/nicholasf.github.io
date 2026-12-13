@@ -266,7 +266,7 @@ It's worth listing the other cases here, I think, as they frame a sense of how m
 
 Again, most of this is straightforward. The "provenance" group is where I have worked with Opus 5.5 to decide that we needed to create a second database holding [altered data](https://github.com/nicholasf/notations-in-prompts/blob/35209b83746a935d324587e259cb8d501e217613/data/au/ghcn-counterfactual.sqlite) to ensure that if qwen's training data contains weather information it is reading the data from the expanded form.
 
-Lastly, the results below have been built by running the same context, built to reflect the requirements of each case, many times over. Each case (23) is run against each implementation (4) in each agent-harness (2), 20 times in a single turn and 10 times at each point in a session. The five evals then group those runs to answer different questions. That came to around 10,800 runs for the Australian dataset alone.
+Lastly, the results below have been built by running the same context, built to reflect the requirements of each case, many times. Each case (23) is run against each implementation (4) in each agent-harness (2), 20 times in a single turn and 10 times at each point in a session. The five evals then group those runs to answer different questions. That came to around 10,800 runs for the Australian dataset.
 
 ## Results
 
@@ -279,14 +279,19 @@ Lastly, the results below have been built by running the same context, built to 
 | **MCP** | 85% | 12% | 93–94% | 68–70% | 100% |
 | **RAG** | 22–29% | – | not run | not run | not run |
 
-**US**
+## Observations
 
-| | Single turn | Error cases | Sessions | Stale | Recall |
-|---|---|---|---|---|---|
-| **Skill** | 99.4–99.7% | 98% | 99.5–99.8% | 100% | 100% |
-| **Tool** | 84% | 3% | 93% | 77% | 100% |
-| **MCP** | 83–84% | 0–7% | 91–93% | 62–65% | 100% |
-| **RAG** | 20–32% | – | not run | not run | not run |
+I have generated a series of results for the USA's data but I am just restricting this post to the Australian dataset.
+
+RAG does not resolve the notation at all - it just finds text that is similar to the notation. It was time consuming to run the Single Turn tests and I elected not to run the Sessions, Stale and Recall tests because it was a foregone conclusion that it wouldn't score well in this sort of verifications. 
+
+The Error cases rely on a resolver layer rejecting a notation due to poor formatting, misnaming, etc., and putting that feedback into the context. The model is tested on whether it passes the error back to the user or if it makes up a response for the user. RAG receives a hyphen for the results here because it has no resolver layer at all.
+
+
+
+
+
+ are particularly relevant for our results in general but do not apply to RAG.
 
 
 
