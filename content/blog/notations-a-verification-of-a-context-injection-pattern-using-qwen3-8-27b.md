@@ -386,7 +386,9 @@ ds:sql`SELECT MIN(tmin) AS lowest_tmin FROM (SELECT tmin FROM observations LIMIT
 
 Amusing but problematic if there are particular reasons for having a limit of 20.
 
-The most significant part of the problem that tools/MCP encounters is that the model does not report the error condition back to the user. It simply proceeds. This applies to most of the failed answers. So the user receives an answer to a slightly different question than they asked. These are examples where the repair to the notation is not helpful, it's distortive and problematic.
+The most significant part of the problem that tools/MCP encounters is that the model does not report the error condition back to the user despite the explicit instruction passed to the [tool](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/tool/src/sqlite_tool/definition.py#L23) and [MCP](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/mcp/src/sqlite_mcp/definition.py#L23) layer:"If the result is an error, say so and do not guess what the notation refers to".
+
+ It simply proceeds. This applies to most of the failed answers. So the user receives an answer to a slightly different question than they asked. These are examples where the repair to the notation is not helpful, it's distortive and problematic.
 
 This isn't a marginal difference. With the skill, the model reported the error condition 97–98% of the time, against 12–15% for tools and MCP: roughly seven times as often.
 
