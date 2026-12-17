@@ -87,9 +87,9 @@ Pi and Claude Code both have different context structures[^cc-agent-harness-cont
 Agent-harnesses allow for [skills to invoke programs housed within them](https://agentskills.io/specification#scripts%2F) at the same moments, using different techniques that do the same thing. Pi uses "extensions" and "events" and Claude Code uses "hooks". I'll just use "hook" when referring to it. 
 
 
-
+#### Generalized - An Agent-Harness Building and Processing a Context Holding a Notation
 ```
-   agent-harness                         ┌─ simplified context ───────────────────────────────────────────────┐
+   agent-harness                         ┌─ generalized context───────────────────────────────────────────────┐
    at startup                            │                                                                    │
      1 load the system prompt, ──────┬─► │ system prompt                                                      │ ┐
        tool definitions, skills      ├─► │ tools                                                              │ │
@@ -376,9 +376,7 @@ The failures aren't [particularly damning](https://github.com/nicholasf/notation
 
 One example - in the `sql-error` case running in MCP, the resolver returned a real error twice (`no such column: prcpp`) and the model instead said that a "transient resolver glitch" had occurred, corrected the SQL query using the correct column name (`prcp`) and continued.
 
-Otherwise, qwen3.8-27B finds an error in the notation itself - whether it's a request for too many first rows (`ds:observations:first:{n}`) or a misspelt table name (`ds:observation(s)`) - and tries to fix it by issuing another query back to the tool/MCP layer. 
-
-An aspect of this that is amusing lies in that the `ds:observations:first:{n}` notation specifies a limit size of 20 for `n`. When the model encountered erroneous uses of it with an `n` of 50 using a tool/MCP solution it sometimes issued back another call carrying a `ds:sql` query working around the limitation.
+Another that is amusing lies in that the `ds:observations:first:{n}` notation specifies a limit size of 20 for `n`. When the model encountered erroneous uses of it with an `n` of 50 using a tool/MCP solution it sometimes issued back another call carrying a `ds:sql` query working around the limitation.
 
 ```
 ds:sql`SELECT MIN(tmin) AS lowest_tmin FROM (SELECT tmin FROM observations LIMIT 50)`
@@ -386,9 +384,11 @@ ds:sql`SELECT MIN(tmin) AS lowest_tmin FROM (SELECT tmin FROM observations LIMIT
 
 Amusing but problematic if there are particular reasons for having a limit of 20.
 
-The most significant part of the problem that tools/MCP encounters is that the model does not report the error condition back to the user despite the explicit instruction passed to the [tool](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/tool/src/sqlite_tool/definition.py#L23) and [MCP](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/mcp/src/sqlite_mcp/definition.py#L23) layer:"If the result is an error, say so and do not guess what the notation refers to".
+Generally, qwen3.8-27B finds an error in the notation itself - whether it's a request for too many first rows (`ds:observations:first:{n}`) or a misspelt table name (`ds:observation(s)`) - and tries to fix it by issuing another query back to the tool/MCP layer. 
 
- It simply proceeds. This applies to most of the failed answers. So the user receives an answer to a slightly different question than they asked. These are examples where the repair to the notation is not helpful, it's distortive and problematic.
+It's also explicitly against the description seated earlier in the context at startup (Step 1 in the [text diagram of the context above](#generalized---an-agent-harness-building-and-processing-a-context-holding-a-notation)). See the [tool](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/tool/src/sqlite_tool/definition.py#L23) and [MCP](https://github.com/nicholasf/notations-in-prompts/blob/main/dataset/mcp/src/sqlite_mcp/definition.py#L23) layers: "If the result is an error, say so and do not guess what the notation refers to". 
+
+These descriptions are written into the context. Despite them the model simply proceeds to produce a viable answer. This applies to most of the failed answers. So the user receives an answer to a slightly different question than they asked. These are examples where the repair to the notation is not helpful, it's distortive and problematic. 
 
 This isn't a marginal difference. With the skill, the model reported the error condition 97–98% of the time, against 12–15% for tools and MCP: roughly seven times as often.
 
