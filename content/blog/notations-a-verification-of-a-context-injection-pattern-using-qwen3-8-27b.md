@@ -1,7 +1,7 @@
 +++
 date = '2026-12-13T21:34:00+11:00'
 draft = false
-title = 'Notations - a Verification of a Context Injection Pattern Using qwen3.8-27B'
+title = 'Notations - a Verification of a Context Injection Pattern Using Qwen3.8-27B'
 +++
 
 I've been experimenting with a form of context injection that sets **notations** into user prompts for later expansion and eventual inference in the receiving LLM. It's turned into a context engineering experiment over a few weekends. Like everyone, I've been building fundamentals for applying LLMs to problems in the last 18 months or so. This particular problem has been interesting as it's involved posing a programming approach against the stochastic black box of integrated models which, in turn, has opened up context engineering, agent-harnesses, verification and helped me reinforce some opinions about using LLMs.
